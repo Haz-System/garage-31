@@ -27,7 +27,7 @@
   function loginScreen(msg, isErr) {
     let el = document.getElementById("gw-login");
     if (!el) { el = document.createElement("div"); el.id = "gw-login"; document.body.appendChild(el); }
-    el.innerHTML = `<div class="bx"><h1>GARAGE <span>DU CENTRE</span></h1><p>Espace atelier · réservé à l’équipe du garage</p>
+    el.innerHTML = `<div class="bx"><h1>GARAGE <span>31</span></h1><p>Espace atelier · réservé à l’équipe du garage</p>
       <form id="gw-f"><label for="gw-e" style="font-weight:600">Votre adresse e-mail</label><input id="gw-e" type="email" required autocomplete="email" placeholder="prenom@exemple.fr" style="margin-top:6px">
       <button>Recevoir mon lien de connexion</button></form><div class="msg ${isErr ? "err" : ""}" id="gw-m">${msg ? esc(msg) : "Pas de mot de passe : on vous envoie un lien par e-mail, cliquez dessus et vous êtes connecté."}</div></div>`;
     el.querySelector("#gw-f").onsubmit = async (e) => {

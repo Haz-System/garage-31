@@ -293,7 +293,7 @@ textarea{min-height:80px;resize:vertical}
 </style>
 </head>
 <body>
-<header><div class="in"><div class="logo"><i><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M14.7 6.3a4 4 0 0 0 5 5L22 14l-8 8-3-3 2.3-2.3a4 4 0 0 0-5-5L6 14 2 10l8-8 3 3z"/></svg></i><div><b>Garage du Centre</b><span>Espace atelier</span></div></div>
+<header><div class="in"><div class="logo"><i><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M14.7 6.3a4 4 0 0 0 5 5L22 14l-8 8-3-3 2.3-2.3a4 4 0 0 0-5-5L6 14 2 10l8-8 3 3z"/></svg></i><div><b>Garage 31</b><span>Espace atelier</span></div></div>
 <div class="gstat" id="gstat"><i></i><span>Google Agenda…</span></div>
 <button class="btn p" id="new">+ Nouveau rendez-vous</button></div></header>
 <nav class="tabs" id="tabs" aria-label="Sections"></nav>
@@ -328,7 +328,7 @@ const P=id=>PREST.find(p=>p.id===id)||PREST[PREST.length-1];
 const PAY=[['','À définir'],['cb','Carte bancaire'],['especes','Espèces'],['cheque','Chèque'],['virement','Virement'],['plusieurs','Paiement en plusieurs fois']];
 const payTxt=k=>(PAY.find(p=>p[0]===k)||PAY[0])[1];
 const STAT=[['prevu','Prévu'],['confirme','Confirmé'],['arrive','Arrivé'],['termine','Terminé'],['annule','Annulé']];
-const GARAGE='Garage du Centre, Seysses';
+const GARAGE='Garage 31, Seysses';
 const isMobile=()=>innerWidth<700;
 
 let niveau=(()=>{try{return localStorage.getItem('agenda-niveau')||'bas'}catch(e){return 'bas'}})(),sample=null,taux=70,fourn=[{nom:'Vroomly Parts',url:'https://www.vroomly.com/'},{nom:'Carter-Cash Pro',url:'https://www.carter-cash.com/page/carter-cash-pro'}],aiBusy=false;
@@ -562,7 +562,7 @@ const ORST=[['ouvert','Réceptionné'],['devis','Devis envoyé'],['accepte','Dev
 const orStTxt=k=>(ORST.find(s=>s[0]===k)||ORST[0])[1];
 const PIEC=[['accepte','Le client accepte des pièces de réemploi (PIEC) si disponibles'],['refuse','Le client refuse les pièces de réemploi'],['non_concerne','Non concerné (aucune pièce de la liste réglementaire)']];
 const LT={mo:'Main-d’œuvre',piece:'Pièce',forfait:'Forfait'};
-const DEF_GARAGE={nom:'Garage du Centre',adresse:'12 rue des Ateliers',cp:'31600',ville:'Seysses',tel:'05 00 00 00 00',email:'contact@garage-demo.fr',siret:'',tva:'',calcul:'temps passé',diag:49,
+const DEF_GARAGE={nom:'Garage 31',adresse:'12 rue des Ateliers',cp:'31600',ville:'Seysses',tel:'05 00 00 00 00',email:'contact@garage-demo.fr',siret:'',tva:'',calcul:'temps passé',diag:49,
   forfaits:[{nom:'Vidange & entretien',prix:89},{nom:'Freinage (plaquettes avant)',prix:149},{nom:'Montage et équilibrage 4 pneus',prix:59},{nom:'Diagnostic électronique',prix:49},{nom:'Recharge climatisation',prix:79},{nom:'Révision constructeur',prix:189}],
   mentions:'Pièces remplacées tenues à la disposition du client. TVA 20 %. Clients professionnels : en cas de retard de paiement, pénalités au taux légal et indemnité forfaitaire de 40 € pour frais de recouvrement.'};
 let canAdmin=true;let clients=[],vehs=[],ors=[],garage={...DEF_GARAGE},assets=null,downloads=null,route='agenda',orFilt='jour',cq='',pendingR=false;
@@ -1008,7 +1008,7 @@ function vStrike(id){const o=ors.find(x=>x.id===id);if(!o||!o.strike)return `<di
     h+=`<section class="cardx sw">${err?'':'<div class="spin"></div>'}<div style="flex:1"><h2>${err?'Strike ne peut pas lancer la recherche':'Strike cherche les pièces…'}</h2>
     ${err?`<p class="err">${esc(err)}</p>`:ext?`<p id="sprog" class="hint">${esc(pr||'Extension Strike '+ext+' connectée. Démarrage…')}</p><p class="hint">Strike travaille dans un onglet à part de votre navigateur, connecté à vos comptes fournisseurs. Gardez cette page ouverte.</p>`
       :`<p class="hint"><b>Extension Strike non détectée.</b> Strike fonctionne dans Google Chrome sur ordinateur, avec l’extension Strike installée (une seule fois). Si elle est installée, rechargez cette page (F5).</p>
-      <details class="hint"><summary>Autre Espace atelier que celui du Garage du Centre ?</summary><div class="row2" style="margin-top:6px"><code class="addr">${esc(atelierAddr())}</code><button class="btn sm" data-a="copyaddr">Copier l’adresse</button></div></details>`}
+      <details class="hint"><summary>Autre Espace atelier que celui du Garage 31 ?</summary><div class="row2" style="margin-top:6px"><code class="addr">${esc(atelierAddr())}</code><button class="btn sm" data-a="copyaddr">Copier l’adresse</button></div></details>`}
     <p class="hint" style="margin-top:10px"><button class="btn sm" data-a="strikedemo">Voir un exemple de résultat</button></p></div></section>`;return h+'</div>'}
   const groups=strikeGroups(S),sel=strikeSel(S);
   const fs=[...R.fournisseurs].map(f=>({f,...strikeTotal(f,pieces)})).sort((a,b)=>a.miss-b.miss||a.t-b.t);
