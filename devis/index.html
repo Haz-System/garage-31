@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Votre devis</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#ece6e0;--ink:#1d1f22;--mute:#6b6560;--line:#d9d1c9;--red:#c42a1f;--grn:#1f8a4c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:16px/1.4 Barlow,system-ui,sans-serif;color:var(--ink)}
+header{background:var(--ink);color:#fff;padding:18px 20px 22px}
+.logo{font:700 24px 'Barlow Condensed';letter-spacing:.02em}.logo span{color:var(--red)}
+header p{margin:2px 0 0;color:#c9c3bc;font-size:14px}
+main{padding:0 14px 120px;max-width:560px;margin:0 auto}
+.card{background:#fff;border-radius:18px;padding:18px;margin-top:14px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+.hello h1{font:700 28px/1.1 'Barlow Condensed';margin:0 0 6px}.hello p{margin:0;color:var(--mute)}
+.veh{display:flex;align-items:center;gap:12px}
+.plate{display:inline-flex;flex:none;white-space:nowrap;border:2px solid #222;border-radius:6px;overflow:hidden;font:700 18px 'Barlow Condensed';letter-spacing:.06em}
+.plate i{background:#1b4fb3;color:#fff;font:600 10px Barlow;padding:4px 4px;display:flex;align-items:flex-end;font-style:normal}.plate b{padding:3px 9px;background:#fff}
+.veh small{color:var(--mute);display:block}
+h2{font:700 20px 'Barlow Condensed';margin:0 0 8px}
+.l{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--line)}.l:first-of-type{border-top:0}
+.l small{display:block;color:var(--mute);font-size:13px}.l b{white-space:nowrap}
+.tot{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--ink);margin-top:8px;padding-top:12px}
+.tot span{color:var(--mute)}.tot b{font:700 34px 'Barlow Condensed'}
+.mini{display:flex;justify-content:space-between;color:var(--mute);font-size:14px}
+.note{font-size:14px;color:var(--mute);margin:10px 0 0}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px 14px 18px;display:flex;flex-direction:column;gap:8px}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:16px;font:700 18px Barlow;cursor:pointer;text-align:center;text-decoration:none}
+.ok{background:var(--grn);color:#fff}.ghost{background:#f2eee9;color:var(--ink)}.row{display:flex;gap:8px}.row .btn{font-size:16px;padding:13px}
+.sig{border:2px dashed var(--line);border-radius:14px;height:170px;position:relative;background:#fbfaf8;margin:10px 0}
+.sig span{position:absolute;inset:auto 0 10px;text-align:center;color:#b4aca4;font-size:14px}
+.sig svg{position:absolute;inset:0}
+label.ck{display:flex;gap:10px;align-items:flex-start;font-size:15px;margin:8px 0}label.ck input{width:22px;height:22px;margin:0;accent-color:var(--grn)}
+input.t{width:100%;font:17px Barlow;padding:13px;border:1.5px solid var(--line);border-radius:12px}
+.done{text-align:center;padding:34px 18px}.done .big{width:78px;height:78px;border-radius:50%;background:var(--grn);color:#fff;font-size:44px;display:grid;place-items:center;margin:0 auto 14px}
+.done h1{font:700 30px 'Barlow Condensed';margin:0 0 6px}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.slots button{border:2px solid var(--line);background:#fff;border-radius:12px;padding:12px 6px;font:600 15px Barlow}.slots button.on{border-color:var(--grn);background:#eaf6ef}
+[hidden]{display:none!important}
+canvas#sig{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.err{color:var(--red);font-weight:600;margin-top:8px;min-height:20px}.slots button{cursor:pointer;color:var(--ink)}
+textarea.t{width:100%;font:16px Barlow;padding:12px;border:1.5px solid var(--line);border-radius:12px;min-height:110px}
+.mention{font-size:12px;color:var(--mute);margin-top:10px}
+</style></head><body>
+<header><div class="logo" id="logo">GARAGE</div><p id="gtel"></p></header>
+<main id="app"><div class="card"><p class="note">Chargement du devis…</p></div></main>
+<div class="bar" id="bar" hidden></div>
+<script>
+const SB="https://bxjgcnyphyhohhqteoiv.supabase.co",KEY="sb_publishable_jkh20wgZpHKy-CTwipuICg_qPcU8LJ8";
+const T=new URLSearchParams(location.search).get('t')||'';
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const eur=n=>(+n||0).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+const rpc=(f,b)=>fetch(SB+'/rest/v1/rpc/'+f,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
+let D=null,R=null,step='devis',slot='',drawn=false;
+const frSlot=x=>{const[d,h]=String(x).split(' ');return new Date(d+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase())+' · '+h.replace(':',' h ')};
+function head(){const g=D.garage||{},n=String(g.nom||'Garage').toUpperCase().split(' ');$('#logo').innerHTML=esc(n[0])+(n.length>1?' <span>'+esc(n.slice(1).join(' '))+'</span>':'');$('#gtel').textContent=[g.adresse,g.tel].filter(Boolean).join(' · ');document.title='Votre devis – '+(g.nom||'')}
+function bar(h){const b=$('#bar');b.hidden=!h;b.innerHTML=h||''}
+function vDevis(){const v=D.vehicule||{},c=D.client||{},tel=String(D.garage?.tel||'').replace(/\s/g,'');
+  $('#app').innerHTML=`<div class="card hello"><h1>Bonjour${c.nom?' '+esc(c.nom):''},</h1><p>Voici le devis pour votre véhicule. Prenez le temps de le lire, puis acceptez-le en bas de la page.</p></div>
+  <div class="card veh">${v.plaque?`<span class="plate"><i>F</i><b>${esc(v.plaque)}</b></span>`:''}<div><b>${esc(v.modele||'Votre véhicule')}</b><small>Devis n° ${esc(D.num)} · ${new Date(D.date).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})}</small></div></div>
+  <div class="card"><h2>Travaux prévus</h2>${(D.lignes||[]).map(l=>`<div class="l"><div>${esc(l.d||'—')}<small>${l.type==='mo'?'Main-d’œuvre · '+String(l.q).replace('.',',')+' h':l.q>1?'Quantité : '+esc(l.q):'Pièce'}</small></div><b>${eur(l.ttc)}</b></div>`).join('')}
+   <div class="tot"><span>Total TTC</span><b>${eur(D.ttc)}</b></div><div class="mini"><span>dont TVA 20 %</span><span>${eur(D.tva)}</span></div>
+   <p class="note">Devis valable ${+D.validite||30} jours. Les pièces sont commandées après votre accord.</p>${D.mentions?`<p class="mention">${esc(D.mentions)}</p>`:''}</div>`;
+  bar(`<button class="btn ok" id="acc">✅ J’accepte le devis</button><div class="row">${tel?`<a class="btn ghost" href="tel:${esc(tel)}">📞 Appeler</a>`:''}<button class="btn ghost" id="q">💬 Une question</button></div>`);
+  $('#acc').onclick=()=>{step='sign';render()};$('#q').onclick=()=>{step='question';render()}}
+function vSign(){$('#app').innerHTML=`<div class="card"><h2>Votre accord</h2><p class="note" style="margin-top:0">Devis n° ${esc(D.num)} · Total <b>${eur(D.ttc)} TTC</b></p>
+  <label for="nom" style="font-weight:600">Votre nom</label><input class="t" id="nom" value="${esc(D.client?.nom||'')}" autocomplete="name" style="margin-top:6px">
+  <div class="sig"><canvas id="sig"></canvas><span id="sigh">Signez ici avec le doigt</span></div><button class="btn ghost" id="clr" style="padding:10px;font-size:15px">Effacer la signature</button>
+  <label class="ck"><input type="checkbox" id="ck"> J’ai lu le devis et je donne mon accord pour les travaux.</label>
+  ${(D.creneaux||[]).length?`<h2 style="margin-top:14px">Quand voulez-vous déposer la voiture ?</h2><div class="slots">${D.creneaux.map(x=>`<button data-s="${esc(x)}" class="${slot===x?'on':''}">${esc(frSlot(x))}</button>`).join('')}</div><p class="note">Aucun ne convient ? Laissez vide, le garage vous appellera.</p>`:''}
+  <div class="err" id="er"></div></div>`;
+  bar(`<button class="btn ok" id="ok">Valider et signer</button><button class="btn ghost" id="bk">Retour au devis</button>`);
+  const cv=$('#sig'),cx=cv.getContext('2d'),r=cv.getBoundingClientRect();cv.width=r.width*2;cv.height=r.height*2;cx.scale(2,2);cx.lineWidth=2.6;cx.lineCap='round';cx.strokeStyle='#1d1f22';drawn=false;let dn=false;
+  const pt=e=>{const b=cv.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
+  cv.onpointerdown=e=>{dn=true;cv.setPointerCapture(e.pointerId);const[x,y]=pt(e);cx.beginPath();cx.moveTo(x,y);$('#sigh').hidden=true};
+  cv.onpointermove=e=>{if(!dn)return;const[x,y]=pt(e);cx.lineTo(x,y);cx.stroke();drawn=true};cv.onpointerup=()=>dn=false;
+  $('#clr').onclick=()=>{cx.clearRect(0,0,cv.width,cv.height);drawn=false;$('#sigh').hidden=false};
+  document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{slot=slot===b.dataset.s?'':b.dataset.s;document.querySelectorAll('[data-s]').forEach(x=>x.classList.toggle('on',x.dataset.s===slot))});
+  $('#bk').onclick=()=>{step='devis';render()};
+  $('#ok').onclick=async e=>{const nom=$('#nom').value.trim();if(!nom){$('#er').textContent='Indiquez votre nom.';return}if(!drawn){$('#er').textContent='Signez dans le cadre avec le doigt.';return}if(!$('#ck').checked){$('#er').textContent='Cochez la case pour donner votre accord.';return}
+    e.target.disabled=true;e.target.textContent='Envoi…';
+    try{const ok=await rpc('repondre_devis',{t:T,r:{choix:'accepte',nom,signature:cv.toDataURL('image/png'),creneau:slot}});if(!ok)throw 0;R={choix:'accepte',nom,creneau:slot};step='fin';render()}
+    catch(x){e.target.disabled=false;e.target.textContent='Valider et signer';$('#er').textContent='Envoi impossible. Vérifiez votre connexion et réessayez.'}}}
+function vQuestion(){$('#app').innerHTML=`<div class="card"><h2>Une question sur le devis ?</h2><p class="note" style="margin-top:0">Écrivez-la ici, le garage vous répondra rapidement.</p><textarea class="t" id="msg" maxlength="900"></textarea>
+  <label class="ck"><input type="checkbox" id="ref"> Je ne souhaite pas faire ces travaux pour le moment.</label><div class="err" id="er"></div></div>`;
+  bar(`<button class="btn ok" id="snd">Envoyer au garage</button><button class="btn ghost" id="bk">Retour au devis</button>`);
+  $('#bk').onclick=()=>{step='devis';render()};
+  $('#snd').onclick=async e=>{const m=$('#msg').value.trim(),ref=$('#ref').checked;if(!m&&!ref){$('#er').textContent='Écrivez votre question.';return}e.target.disabled=true;
+    try{const ok=await rpc('repondre_devis',{t:T,r:{choix:ref?'refuse':'question',message:m}});if(!ok)throw 0;R={choix:ref?'refuse':'question'};step='fin';render()}catch(x){e.target.disabled=false;$('#er').textContent='Envoi impossible. Réessayez.'}}}
+function vFin(){const a=R?.choix==='accepte';$('#app').innerHTML=`<div class="card done"><div class="big" style="${a?'':'background:#6b6560'}">${a?'✓':'✉'}</div><h1>${a?'Merci, c’est accepté !':R?.choix==='refuse'?'C’est noté.':'Message envoyé'}</h1>
+  <p class="note">${a?(R.creneau?'Rendez-vous noté : <b>'+esc(frSlot(R.creneau))+'</b>. Le garage vous attend.':'Le garage a reçu votre accord et vous appelle pour fixer le rendez-vous.'):R?.choix==='refuse'?'Le garage a bien reçu votre réponse. Merci !':'Le garage vous répond rapidement.'}</p>
+  ${D.garage?.tel?`<p class="note">Une question : ${esc(D.garage.tel)}</p>`:''}</div>`;bar('')}
+function render(){scrollTo(0,0);({devis:vDevis,sign:vSign,question:vQuestion,fin:vFin})[step]()}
+(async()=>{if(!T){$('#app').innerHTML='<div class="card"><p class="note">Lien incomplet. Utilisez le lien reçu par SMS ou e-mail.</p></div>';return}
+  try{const j=await rpc('lire_devis',{t:T});if(!j||!j.data)throw 0;D=j.data;R=j.reponse;head();step=R&&R.choix!=='question'?'fin':'devis';render()}
+  catch(e){$('#app').innerHTML='<div class="card"><h2>Devis introuvable</h2><p class="note">Ce lien a expiré ou n’existe pas. Contactez le garage.</p></div>'}})();
+</script></body></html>
