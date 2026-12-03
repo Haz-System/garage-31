@@ -299,6 +299,8 @@ textarea{min-height:80px;resize:vertical}
 .dvs details.more{margin:4px 0 10px}.dvs details.more summary{cursor:pointer;color:var(--mute);font-weight:600;padding:4px 0}
 @media(max-width:1100px){.dvgrid{grid-template-columns:1fr}.dvside{position:static}}
 .qscat{position:relative}.qssug{display:flex;flex-direction:column;gap:4px;margin-top:6px}.qssug:empty{display:none}.qssug button{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px;cursor:pointer;font:inherit}.qssug button:hover,.qssug button:focus{border-color:var(--ink);background:#faf8f5}.qssug small{color:var(--mute)}
+.live{display:flex;align-items:center;gap:14px;background:#eef4ff;border:2px solid #bcd0f5;border-radius:14px;padding:12px 16px;margin:0 0 14px}.live b{display:block}.live span{color:var(--mute);font-size:14px}
+.livebar{width:180px;height:8px;background:#d7e2f7;border-radius:99px;overflow:hidden}.livebar i{display:block;height:100%;background:var(--blue);transition:width .4s}.spin.sm{width:22px;height:22px;border-width:3px;flex:none}
 </style>
 </head>
 <body>
@@ -996,7 +998,7 @@ function strikeMission(o){const v=vehOf(o.vehiculeId);return {type:'strike:missi
   pieces:(o.strike.pieces||[]).map(x=>({id:x.lineId,designation:x.d,quantite:x.q,mode:x.mode||'approx',ref:x.ref||''})),fournisseurs:fourn.map(f=>({nom:f.nom,url:f.url})),max_par_fournisseur:5}}
 function strikePing(){const o=route.startsWith('strike-')?ors.find(x=>x.id===route.slice(7)):null;if(!o?.strike||o.strike.statut!=='recherche')return;try{window.postMessage(strikeMission(o),'*')}catch(e){}}
 setInterval(strikePing,5000);
-let strikeProg={},strikeErr={},strikeFill={};
+let strikeProg={},strikeErr={},strikeFill={},strikePart={};
 document.addEventListener('change',async e=>{const t=e.target;if(!t.dataset?.sq||!route.startsWith('strike-'))return;const o2=ors.find(x=>x.id===route.slice(7));if(!o2?.strike)return;
   const n=JSON.parse(JSON.stringify(o2)),sel={...strikeSel(o2.strike)};sel[t.dataset.sq]=Math.max(1,Math.min(50,parseInt(t.value,10)||1));n.strike.sel=sel;await put('ors',n)});
 // Strike demande à Claude (capacité « sample » de la page) de trier les produits lus chez un fournisseur, ou de choisir une catégorie.
@@ -1044,6 +1046,8 @@ function strikeSoft(){if(route.startsWith('strike-'))soft()}
 window.addEventListener('message',e=>{const d=e.data;if(e.source!==window||!d||typeof d.type!=='string')return;
   if(d.type==='strike:status'){if(d.status==='error'){strikeErr[d.missionId]=d.error||'Erreur'}else{delete strikeErr[d.missionId];if(d.progress)strikeProg[d.missionId]=d.progress}strikeSoft()}
   if(d.type==='strike:progress'){strikeProg[d.missionId]=d.text;const el=document.getElementById('sprog');if(el)el.textContent=d.text;else strikeSoft()}
+  // Résultats en direct : les pièces déjà trouvées s'affichent pendant que Strike continue.
+  if(d.type==='strike:partial'&&d.missionId){strikePart[d.missionId]={fournisseurs:Array.isArray(d.fournisseurs)?d.fournisseurs:[],faits:+d.faits||0,total:+d.total||0,vehicule:String(d.vehiculeLu||'').slice(0,80),vehiculeChez:String(d.vehiculeLuChez||'').slice(0,60),partial:true,le:nowIso()};strikeSoft()}
   if(d.type==='strike:ai-ask')strikeAI(d);
   if(d.type==='strike:fill-ack'){if(!d.ok)strikeFill[d.fournisseur]='erreur : '+(d.error||'');strikeSoft()}
   if(d.type==='strike:fill-done'){const ab=Array.isArray(d.absents)?d.absents.map(String):[];strikeFill[d.fournisseur]=`panier contrôlé : ${d.ajoutes}/${d.total} présente(s)`+(ab.length?` · à ajouter à la main : ${ab.join(', ')}`:'');toast(ab.length?`Panier ${d.fournisseur} : ${ab.length} pièce(s) absente(s), à ajouter à la main.`:`Panier ${d.fournisseur} prêt. Vérifiez-le puis validez la commande sur le site.`);strikeSoft()}
@@ -1052,10 +1056,12 @@ window.addEventListener('message',async e=>{const d=e.data;if(e.source!==window|
   const n=JSON.parse(JSON.stringify(o)),vl=String(d.vehiculeLu||'').slice(0,80);n.strike.resultats={le:nowIso(),fournisseurs:Array.isArray(d.fournisseurs)?d.fournisseurs:[],demo:false,vehicule:vl,vehiculeChez:String(d.vehiculeLuChez||'').slice(0,60)};n.strike.statut='termine';await put('ors',n);
   // Véhicule reconnu par le fournisseur à partir de la plaque : il remplit le modèle s'il était vide.
   const v=vehOf(n.vehiculeId);if(vl&&v.id&&!String(v.modele||'').trim()){await put('vehicules',{...v,modele:vl});toast('Strike a terminé. Véhicule reconnu : '+vl+'.')}else toast('Strike a terminé sa recherche.')});
+function liveBlock(){return route.startsWith('strike-')&&(()=>{const o=ors.find(x=>x.id===route.slice(7));return o&&o.strike&&!o.strike.resultats})()}
 function strikeTop(f){return [...(f.items||[])].filter(it=>strikeMode==='tous'||it.dispo===strikeMode).sort((a,b)=>srank(a)-srank(b)||(+a.prix||0)-(+b.prix||0)).slice(0,5)}
 function strikeTotal(f,pieces){let t=0,miss=0;pieces.forEach(p=>{const c=sbest(f,p);if(c)t+=(+c.prix||0)*(+p.q||1);else miss++});return {t,miss}}
 function vStrike(id){const o=ors.find(x=>x.id===id);if(!o||!o.strike)return `<div class="pg"><p class="empty2">Aucune recherche Strike pour cet ordre.</p><a class="btn" href="#or">Retour</a></div>`;
-  const S=o.strike,v=vehOf(o.vehiculeId),R=S.resultats,pieces=S.pieces||[],VL=R?.vehicule&&norm(R.vehicule)!==norm(v.modele||'')?R.vehicule:'';
+  let S0=o.strike;const LIVE=!S0.resultats&&strikePart[S0.id]&&strikePart[S0.id].fournisseurs.some(f=>(f.items||[]).length||(f.absents||[]).length)?strikePart[S0.id]:null;if(LIVE)S0={...S0,resultats:LIVE};
+  const S=S0,v=vehOf(o.vehiculeId),R=S.resultats,pieces=S.pieces||[],VL=R?.vehicule&&norm(R.vehicule)!==norm(v.modele||'')?R.vehicule:'';
   const Q=o.type==='recherche';
   let h=`<div class="pg wide">${Q?'<a href="#pieces" class="back">‹ Pièces</a>':`<a href="#or-${o.id}" class="back">‹ ${esc(o.num)}</a>`}
   <div class="strike-h"><span class="slogo">${STRIKE_LOGO}</span><div><h1>${Q?'Recherche de pièces':'Panier Strike'}</h1><p class="mute2">${v.plaque?`<span class="plate"><b>${esc(v.plaque)}</b></span> `:''}${esc(v.modele||'')} · ${pieces.length} pièce${pieces.length>1?'s':''} demandée${pieces.length>1?'s':''} · lancé le ${new Date(S.le).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}</p></div>
@@ -1079,15 +1085,16 @@ function vStrike(id){const o=ors.find(x=>x.id===id);if(!o||!o.strike)return `<di
     <span class="row2" style="gap:6px;margin-top:4px">${best?'<span class="tag okt">Meilleur prix</span>':''}<span class="tag ${COMPAT[x.compat]?.[1]||''}">${COMPAT[x.compat]?.[0]||'?'}</span><span class="tag">${x.dispo==='retrait'?'Retrait magasin':'Livraison'}${x.delai?' · '+esc(x.delai):''}</span>${x.variante?`<span class="tag due">${esc(x.variante)}</span>`:''}${x.url?`<a class="lnk" href="${esc(x.url)}" target="_blank" rel="noopener" style="font-size:13px">Voir</a>`:''}</span></div>
     <div class="oq">${sel[x.oid]?`<input type="number" min="1" max="50" value="${sel[x.oid]}" data-sq="${esc(x.oid)}" aria-label="Quantité">`:''}<b>${eur(x.prix)}</b>${sel[x.oid]&&sel[x.oid]>1?`<small class="mute2">${eur(x.prix*sel[x.oid])}</small>`:''}</div></li>`;
   h+=`${R.demo?'<div class="demo">EXEMPLE : données fictives pour visualiser la page. Les vrais résultats viendront de l’extension Strike.</div>':''}
-  <div class="kpis"><div><span>Pièces trouvées</span><b>${allOffers.filter(a=>a.L.length).length} / ${groups.length}</b><small>${allOffers.filter(a=>!a.L.length).length?allOffers.filter(a=>!a.L.length).length+' introuvable(s)':'tout est trouvé'}</small></div>
+  ${LIVE?`<div class="live"><div class="spin sm"></div><div style="flex:1"><b>En direct : Strike continue de chercher</b><span id="sprog">${esc(strikeProg[S.id]||'Les pièces s’ajoutent au fur et à mesure.')}</span></div>${LIVE.total?`<div class="livebar" aria-label="Avancement"><i style="width:${Math.round(100*LIVE.faits/LIVE.total)}%"></i></div><b>${LIVE.faits}/${LIVE.total}</b>`:''}</div>`:''}
+  <div class="kpis"><div><span>Pièces trouvées</span><b>${allOffers.filter(a=>a.L.length).length} / ${groups.length}</b><small>${allOffers.filter(a=>!a.L.length).length?allOffers.filter(a=>!a.L.length).length+(LIVE?' encore en recherche':' introuvable(s)'):'tout est trouvé'}</small></div>
   <div><span>Panier au meilleur prix</span><b>${eur(allOffers.reduce((a,{g,L})=>a+(L[0]?L[0].prix*g.q:0),0))}</b><small>${fs.length} fournisseur(s) comparé(s)</small></div>
   <div><span>Livraison la plus rapide</span><b>${esc(fast?.d||'—')}</b><small>${esc(fast?.f||'')}</small></div></div>
   <div class="row2" style="justify-content:space-between;margin-bottom:12px"><div class="seg2" style="margin:0">${[['best','Meilleur prix'],['four','Par fournisseur']].map(([k,l])=>`<button data-a="striketab" data-id="${k}" class="${strikeTab===k?'on':''}">${l}</button>`).join('')}</div>
   <div class="chips" style="padding:0">${[['tous','Tout'],['livraison','Livraison'],['retrait','Retrait magasin']].map(([k,l])=>`<button class="chip ${strikeMode===k?'on':''}" data-a="strikemode" data-id="${k}">${l}</button>`).join('')}</div></div>`;
   if(strikeTab==='best'){
-    h+=allOffers.map(({g,L})=>`<section class="cardx rec"><div class="ph" style="margin:0 0 8px"><h2 style="margin:0">${esc(g.d)}${g.q>1?` <span class="mute2" style="font:600 15px Barlow">× ${g.q}</span>`:''}</h2>${L.length?`<span class="mute2">${L.length} offre${L.length>1?'s':''}</span>`:'<span class="tag due" style="font-size:14px">Introuvable</span>'}</div>
+    h+=allOffers.map(({g,L})=>`<section class="cardx rec"><div class="ph" style="margin:0 0 8px"><h2 style="margin:0">${esc(g.d)}${g.q>1?` <span class="mute2" style="font:600 15px Barlow">× ${g.q}</span>`:''}</h2>${L.length?`<span class="mute2">${L.length} offre${L.length>1?'s':''}</span>`:LIVE?'<span class="tag" style="font-size:14px">Recherche en cours…</span>':'<span class="tag due" style="font-size:14px">Introuvable</span>'}</div>
       ${L.length?`<ul class="olist">${row(L[0],g,true)}</ul>${L.length>1?`<details class="others" ${L.slice(1).some(x=>sel[x.oid])?'open':''}><summary>Autres références (${L.length-1}), du moins cher au plus cher</summary><ul class="olist">${L.slice(1).map(x=>row(x,g,false)).join('')}</ul></details>`:''}`
-        :`<p class="hint" style="margin:0">Aucun fournisseur ne propose cette pièce pour ce véhicule${strikeMode!=='tous'?' dans ce mode de retrait':''}. Vérifiez la désignation ou cherchez-la à la main.</p>`}</section>`).join('');
+        :LIVE?'<p class="hint" style="margin:0">Strike la cherche encore chez vos fournisseurs.</p>':`<p class="hint" style="margin:0">Aucun fournisseur ne propose cette pièce pour ce véhicule${strikeMode!=='tous'?' dans ce mode de retrait':''}. Vérifiez la désignation ou cherchez-la à la main.</p>`}</section>`).join('');
   }else{
     h+=`<div class="sgrid">${fs.map(({f,t,miss},i)=>{const per=allOffers.map(({g,L})=>({g,L:L.filter(x=>x.f===f.nom)})),L=per.filter(p=>p.L.length),absent=per.filter(p=>!p.L.length).map(p=>p.g.d);return `<section class="sf ${i===0?'best':''}"><div class="sfh"><div><h2>${esc(f.nom)}</h2><p class="mute2">${f.magasin?'Magasin : '+esc(f.magasin)+' · ':''}${esc(f.livraison||'')}</p></div><div class="r"><b class="big2">${eur(t)}</b><small class="mute2">${miss?miss+' pièce(s) introuvable(s)':'toutes les pièces'}</small></div></div>
       ${L.length?L.map(({g,L:O})=>`<div class="sfp"><div class="sfpt">${esc(g.d)}${g.q>1?` <span class="mute2">× ${g.q}</span>`:''}</div><ul class="olist">${row(O[0],g,false)}</ul>${O.length>1?`<details class="others" ${O.slice(1).some(x=>sel[x.oid])?'open':''}><summary>Voir les autres (${O.length-1})</summary><ul class="olist">${O.slice(1).map(x=>row(x,g,false)).join('')}</ul></details>`:''}</div>`).join(''):'<p class="mute2">Rien pour ce mode de retrait.</p>'}
@@ -1271,12 +1278,12 @@ document.addEventListener('click',async e=>{
     striketab:()=>{strikeTab=id;renderApp()},
     strikesel:async()=>{const o2=ors.find(x=>x.id===route.slice(7));if(!o2?.strike)return;const n=JSON.parse(JSON.stringify(o2)),sel={...strikeSel(o2.strike)};const g=strikeGroups(o2.strike).find(z=>z.key===b.dataset.g);
       if(sel[id])delete sel[id];else sel[id]=g?.q||1;n.strike.sel=sel;await put('ors',n)},
-    strikefillsel:()=>{const o2=ors.find(x=>x.id===route.slice(7));if(!o2?.strike?.resultats)return;const S=o2.strike,sel=strikeSel(S),by={};
+    strikefillsel:()=>{const o2=ors.find(x=>x.id===route.slice(7));if(!o2?.strike?.resultats){if(o2?.strike&&strikePart[o2.strike.id])toast('Strike cherche encore : attendez la fin pour remplir le panier ou reporter dans le devis (vous pouvez déjà cocher vos choix).');return}const S=o2.strike,sel=strikeSel(S),by={};
       for(const g of strikeGroups(S))for(const x of strikeOffers(S,g))if(sel[x.oid]&&x.url)(by[x.f]||=[]).push({designation:x.designation,url:x.url,quantite:sel[x.oid],prix:x.prix});
       const paniers=Object.entries(by).map(([fournisseur,items])=>({fournisseur,items}));if(!paniers.length){toast('Aucun produit coché avec un lien.');return}
       paniers.forEach(p=>strikeFill[p.fournisseur]='en cours');window.postMessage({type:'strike:fill-multi',missionId:S.id,paniers},'*');toast(paniers.length>1?`Strike remplit ${paniers.length} paniers en même temps, un onglet par site.`:'Strike remplit le panier.');renderApp()},
     strikemode:()=>{strikeMode=id;renderApp()},
-    strikeapply:async()=>{const o2=ors.find(x=>x.id===route.slice(7));if(!o2?.strike?.resultats)return;const n=JSON.parse(JSON.stringify(o2)),k=+garage.coefVente||1.3,sel=strikeSel(o2.strike);let c=0;
+    strikeapply:async()=>{const o2=ors.find(x=>x.id===route.slice(7));if(!o2?.strike?.resultats){if(o2?.strike&&strikePart[o2.strike.id])toast('Strike cherche encore : attendez la fin pour remplir le panier ou reporter dans le devis (vous pouvez déjà cocher vos choix).');return}const n=JSON.parse(JSON.stringify(o2)),k=+garage.coefVente||1.3,sel=strikeSel(o2.strike);let c=0;
       for(const g of strikeGroups(o2.strike)){const x=strikeOffers(o2.strike,g).find(z=>sel[z.oid]);if(!x)continue;for(const lid of g.ids){const l=n.lignes.find(z=>z.id===lid);if(l&&!n.facture){l.d=x.designation;l.ref=[x.marque,x.ref].filter(Boolean).join(' ');l.achat=x.prix;l.fournisseur=x.f;l.pu=Math.round(x.prix*k*100)/100;c++}}}
       if(n.type==='recherche'){const y=new Date().getFullYear();let k2;try{k2=await nextNum('devis-'+y)}catch(er){toast('Réessayez dans un instant.');return}
         n.type='reparation';n.devisSeul=true;n.arrive=false;n.num=n.devisNum=`D-${y}-${String(k2).padStart(4,'0')}`;n.lignes=n.lignes.filter(l=>l.achat!=null||+l.pu);n.demande=n.demande||'Devis pièces';
