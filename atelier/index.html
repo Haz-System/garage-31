@@ -562,7 +562,9 @@ const ORST=[['ouvert','Réceptionné'],['devis','Devis envoyé'],['accepte','Dev
 const orStTxt=k=>(ORST.find(s=>s[0]===k)||ORST[0])[1];
 const PIEC=[['accepte','Le client accepte des pièces de réemploi (PIEC) si disponibles'],['refuse','Le client refuse les pièces de réemploi'],['non_concerne','Non concerné (aucune pièce de la liste réglementaire)']];
 const LT={mo:'Main-d’œuvre',piece:'Pièce',forfait:'Forfait'};
-const DEF_GARAGE={nom:'Garage 31',adresse:'12 rue des Ateliers',cp:'31600',ville:'Seysses',tel:'05 00 00 00 00',email:'contact@garage-demo.fr',siret:'',tva:'',calcul:'temps passé',diag:49,
+const DEF_GARAGE={nom:'Garage 31',slogan:'Mécanique · Entretien · Pare-brise & vitrage',adresse:'2 avenue Pierre Semard',cp:'31600',ville:'Seysses',tel:'07 43 32 33 43',email:'Official.mail.fr@gmail.com',siret:'887 962 298 00055',tva:'FR59 887962298',
+  paiement:'virement / CB / espèces / chèque',reglement:'À la restitution du véhicule',validite:30,calcul:'temps passé',diag:49,
+  mentionsDevis:'Devis établi sur la base des informations transmises et d’un examen du véhicule. Il ne comprend que les prestations et pièces listées ci-dessus. Toute intervention ou pièce supplémentaire fera l’objet d’un accord préalable du client. Devis gratuit, valable pour la durée indiquée. Les prix sont en euros, TVA incluse dans le total TTC. Pour accord, merci de retourner ce devis daté et signé avec la mention « Bon pour accord ».',
   forfaits:[{nom:'Vidange & entretien',prix:89},{nom:'Freinage (plaquettes avant)',prix:149},{nom:'Montage et équilibrage 4 pneus',prix:59},{nom:'Diagnostic électronique',prix:49},{nom:'Recharge climatisation',prix:79},{nom:'Révision constructeur',prix:189}],
   mentions:'Pièces remplacées tenues à la disposition du client. TVA 20 %. Clients professionnels : en cas de retard de paiement, pénalités au taux légal et indemnité forfaitaire de 40 € pour frais de recouvrement.'};
 let canAdmin=true;let clients=[],vehs=[],ors=[],garage={...DEF_GARAGE},assets=null,downloads=null,route='agenda',orFilt='jour',cq='',pendingR=false;
@@ -1101,7 +1103,7 @@ function vVeh(id){
   return `<div class="pg"><a href="#clients" class="back">‹ Clients et véhicules</a>
   <div class="ph"><div class="row2">${v.plaque?`<span class="plate lg"><b>${esc(v.plaque)}</b></span>`:''}<h1>${esc(v.modele||'Véhicule')}</h1></div><div class="row2"><button class="btn" data-a="vpieces" data-id="${v.id}">Pièces de ce véhicule</button><button class="btn p" data-a="ornewv" data-id="${v.id}">+ Ordre de réparation</button></div></div>
   <div class="grid2"><div>
-   <section class="cardx"><h2>Véhicule</h2><div class="g2">${[['plaque','Plaque'],['modele','Modèle'],['annee','Année'],['km','Kilométrage'],['vin','N° VIN']].map(([k,l])=>`<div class="f"><label for="v-${k}">${l}</label><input id="v-${k}" data-vf="${k}" value="${esc(v[k]||'')}"></div>`).join('')}</div></section>
+   <section class="cardx"><h2>Véhicule</h2><div class="g2">${[['plaque','Plaque'],['modele','Modèle'],['annee','1re mise en circulation'],['energie','Énergie'],['km','Kilométrage'],['vin','N° VIN']].map(([k,l])=>`<div class="f"><label for="v-${k}">${l}</label><input id="v-${k}" data-vf="${k}" value="${esc(v[k]||'')}"></div>`).join('')}</div></section>
    <section class="cardx"><h2>Propriétaire</h2><div class="g2">${[['nom','Nom'],['tel','Téléphone'],['email','Email'],['adresse','Adresse']].map(([k,l])=>`<div class="f"><label for="k-${k}">${l}</label><input id="k-${k}" data-k2="${k}" value="${esc(c[k]||'')}"></div>`).join('')}</div>
    ${c.tel?`<p class="mute2">Appeler : ${esc(c.tel)}</p>`:''}</section>
   </div><div>
@@ -1124,7 +1126,8 @@ function vReg(){
   return `<div class="pg"><div class="ph"><h1>Réglages du garage</h1><div class="row2"><button class="btn" data-a="team">Équipe, taux horaire, fournisseurs</button><button class="btn p" data-a="affiche">Affiche des prix (PDF)</button></div></div>
   ${ro?'<p class="hint">Seul le gérant (éditeur de l’agenda) peut modifier ces réglages.</p>':''}
   <div class="grid2"><section class="cardx"><h2>Identité sur les documents</h2>
-   ${[['nom','Nom du garage'],['adresse','Adresse'],['cp','Code postal'],['ville','Ville'],['tel','Téléphone'],['email','Email'],['siret','SIRET'],['tva','N° TVA intracommunautaire']].map(([k,l])=>`<div class="f"><label for="g-${k}">${l}</label><input id="g-${k}" data-g2="${k}" value="${esc(g[k]||'')}" ${ro?'disabled':''}></div>`).join('')}
+   ${[['nom','Nom du garage'],['slogan','Activités (sous le nom)'],['adresse','Adresse'],['cp','Code postal'],['ville','Ville'],['tel','Téléphone'],['email','Email'],['siret','SIRET'],['tva','N° TVA intracommunautaire'],['reglement','Paiement (quand)'],['paiement','Modes de paiement acceptés']].map(([k,l])=>`<div class="f"><label for="g-${k}">${l}</label><input id="g-${k}" data-g2="${k}" value="${esc(g[k]||'')}" ${ro?'disabled':''}></div>`).join('')}
+   <div class="f"><label for="g-mentionsDevis">Texte en bas des devis</label><textarea id="g-mentionsDevis" data-g2="mentionsDevis" rows="4" ${ro?'disabled':''}>${esc(g.mentionsDevis||'')}</textarea></div>
    <div class="f"><label for="g-mentions">Mentions en bas de facture</label><textarea id="g-mentions" data-g2="mentions" rows="4" ${ro?'disabled':''}>${esc(g.mentions||'')}</textarea><small class="mute2">À faire valider par votre expert-comptable.</small></div>
   </section><section class="cardx"><h2>Tarifs affichés (TTC)</h2>
    <div class="g2"><div class="f"><label>Taux horaire</label><input value="${eur(taux)} / h" disabled></div><div class="f"><label for="g-diag">Forfait recherche de panne</label><input id="g-diag" data-g2="diag" value="${esc(g.diag)}" inputmode="decimal" ${ro?'disabled':''}></div></div>
@@ -1316,42 +1319,71 @@ async function saveFile(name,blob){
 async function makePdf(kind,o,print){
   try{await loadPdf()}catch(e){toast('Le module PDF n’a pas pu se charger.');return}
   const {jsPDF}=window.jspdf;const d=new jsPDF({unit:'mm',format:'a4'});const T=s=>pdfTxt(s);
-  const g=(kind==='facture'&&o.facture?.garage)||garage,c=(kind==='facture'&&o.facture?.client)||cliOf(o.clientId),v=(kind==='facture'&&o.facture?.vehicule)||vehOf(o.vehiculeId),t=orTot(o);
-  const title=kind==='facture'?'FACTURE':kind==='devis'?'DEVIS':(o.type==='diagnostic'?'ORDRE DE RÉPARATION - RECHERCHE DE PANNE':'ORDRE DE RÉPARATION');
-  const numero=kind==='facture'?o.facture.num:o.num,dt=kind==='facture'?o.facture.date:kind==='devis'?(o.devis?.le||o.date):o.date;
-  d.setFont('helvetica','bold');d.setFontSize(15);d.text(T(g.nom),15,20);
-  d.setFont('helvetica','normal');d.setFontSize(9.5);let y=26;[g.adresse,[g.cp,g.ville].filter(Boolean).join(' '),g.tel&&'Tél. '+g.tel,g.email,g.siret&&'SIRET '+g.siret,g.tva&&'TVA '+g.tva].filter(Boolean).forEach(l=>{d.text(T(l),15,y);y+=4.6});
-  d.setFont('helvetica','bold');d.setFontSize(title.length>20?11:16);d.text(T(title),195,20,{align:'right'});
-  d.setFont('helvetica','normal');d.setFontSize(10);d.text(T('N° '+numero),195,27,{align:'right'});d.text(T('Date : '+new Date(dt).toLocaleDateString('fr-FR')),195,32,{align:'right'});
-  if(kind==='facture'&&o.num)d.text(T('Réf. OR : '+o.num),195,37,{align:'right'});
-  y=Math.max(y,44)+2;d.setDrawColor(200);d.roundedRect(110,y,85,30,2,2);d.setFont('helvetica','bold');d.text('Client',113,y+6);d.setFont('helvetica','normal');
-  let yy=y+11;[c.nom,c.adresse,c.tel,c.email].filter(Boolean).forEach(l=>{d.text(T(l).slice(0,48),113,yy);yy+=4.6});
-  d.roundedRect(15,y,88,30,2,2);d.setFont('helvetica','bold');d.text('Véhicule',18,y+6);d.setFont('helvetica','normal');yy=y+11;
-  [v.plaque&&'Immatriculation : '+v.plaque,v.modele,v.vin&&'VIN : '+v.vin,o.etat?.km&&'Kilométrage : '+(+o.etat.km).toLocaleString('fr-FR')+' km'].filter(Boolean).forEach(l=>{d.text(T(l).slice(0,48),18,yy);yy+=4.6});
-  y+=38;
-  if(o.demande){d.setFont('helvetica','bold');d.text(kind==='facture'?'Objet':'Demande du client',15,y);d.setFont('helvetica','normal');const ls=d.splitTextToSize(T(o.demande),180);d.text(ls,15,y+5);y+=6+ls.length*4.6}
-  if(kind==='facture'&&o.travail?.cr){d.setFont('helvetica','bold');d.text('Travaux effectués',15,y);d.setFont('helvetica','normal');const ls=d.splitTextToSize(T(o.travail.cr),180);d.text(ls,15,y+5);y+=8+ls.length*4.6}
-  if(kind==='or'){
-    d.setFont('helvetica','bold');d.text('État du véhicule à la réception',15,y+2);d.setFont('helvetica','normal');
-    const st=[`Carburant : ${+o.etat.carburant||0} %`,o.etat.remarques?'Remarques : '+o.etat.remarques:'Remarques : aucune',`Photos prises : ${(o.etat.photos||[]).length}`].join('   ');const ls=d.splitTextToSize(T(st),180);d.text(ls,15,y+7);y+=9+ls.length*4.6;
-    d.setFont('helvetica','bold');d.text('Pièces issues de l’économie circulaire (PIEC)'.replace('’',"'"),15,y+2);d.setFont('helvetica','normal');
-    const pc=(PIEC.find(p=>p[0]===o.piec?.choix)||[,'Non renseigné'])[1];d.text(T('Proposition faite au client. Choix : '+pc),15,y+7);y+=13;
-  }
+  const g={...DEF_GARAGE,...((kind==='facture'&&o.facture?.garage)||garage)},c=(kind==='facture'&&o.facture?.client)||cliOf(o.clientId),v=(kind==='facture'&&o.facture?.vehicule)||vehOf(o.vehiculeId),t=orTot(o);
+  const F=kind==='facture',DV=kind==='devis',OR=!F&&!DV;
+  const title=F?'FACTURE':DV?'DEVIS':'ORDRE DE RÉPARATION';
+  const numero=F?o.facture.num:o.num,dt=F?o.facture.date:DV?(o.devis?.le||o.date):o.date,dts=new Date(dt).toLocaleDateString('fr-FR');
+  const vj=+g.validite||30,fin=new Date(new Date(dt).getTime()+vj*864e5).toLocaleDateString('fr-FR');
+  const NAVY=[31,53,87],INK=[29,31,34],MUTE=[110,110,115],LINE=[214,218,226];
+  const fill=a=>d.setFillColor(...a),col=a=>d.setTextColor(...a);
+  const bar=(x,y,w,txt)=>{fill(NAVY);d.rect(x,y,w,7,'F');col([255,255,255]);d.setFont('helvetica','bold');d.setFontSize(9);d.text(T(txt.toUpperCase()),x+3,y+4.9);col(INK)};
+  // bandeau
+  fill(NAVY);d.rect(0,0,210,36,'F');fill([93,112,150]);d.rect(0,36,210,1.2,'F');
+  col([255,255,255]);d.setFont('helvetica','bold');d.setFontSize(24);d.text(T(String(g.nom||'').toUpperCase()),14,19);
+  d.setFont('helvetica','normal');d.setFontSize(9.5);if(g.slogan)d.text(T(g.slogan),14,28);
+  d.setFont('helvetica','bold');d.setFontSize(OR?16:26);d.text(T(title),196,17,{align:'right'});
+  d.setFont('helvetica','normal');d.setFontSize(10);d.text(T('N° '+numero+'  ·  Date '+dts),196,27,{align:'right'});col(INK);
+  // garage / client
+  let y=44;bar(12,y,91,'Garage');bar(107,y,91,'Client');
+  d.setFontSize(9.5);let ya=y+12;d.setFont('helvetica','bold');d.text(T(String(g.nom||'').toUpperCase()),14,ya);d.setFont('helvetica','normal');ya+=4.9;
+  [g.adresse,[g.cp,g.ville].filter(Boolean).join(' '),[g.tel&&'Tél. : '+g.tel,g.email].filter(Boolean).join(' · '),[g.siret&&'SIRET : '+g.siret,g.tva&&'TVA : '+g.tva].filter(Boolean).join(' · ')].filter(Boolean).forEach(l=>{d.text(T(l),14,ya);ya+=4.9});
+  let yb=y+12;d.setFont('helvetica','bold');d.text(T(c.nom||'—'),109,yb);d.setFont('helvetica','normal');yb+=4.9;
+  [...d.splitTextToSize(T(c.adresse||''),86),c.tel,c.email,c.pro?'Professionnel':'Particulier'].filter(Boolean).forEach(l=>{d.text(T(l),109,yb);yb+=4.9});
+  y=Math.max(ya,yb)+3;
+  // véhicule
+  bar(12,y,186,F?'Véhicule et intervention réalisée':'Véhicule et intervention prévue');y+=12;
+  const mod=String(v.modele||'').trim(),sp=mod.split(/\s+/),marque=sp.length>1?sp[0]:'',modele=sp.length>1?sp.slice(1).join(' '):mod;
+  const km=o.etat?.km||v.km;
+  const grid=[[['Marque',marque],['Modèle / version',modele],['Immatriculation',v.plaque]],[['N° de série (VIN)',v.vin],['1re mise en circ.',v.annee],['Kilométrage',km?(+km).toLocaleString('fr-FR')+' km':'']],
+    [['Énergie',v.energie],[F?'Date de la facture':DV?'Date du devis':'Date d’entrée',dts],F?['Réf. ordre de réparation',o.num]:DV?['Valable jusqu’au',fin]:['Restitution prévue',o.restitution?frDate(o.restitution):'']]];
+  grid.forEach(row=>{row.forEach(([l,val],k)=>{const x=14+k*62;d.setFont('helvetica','normal');d.setFontSize(7);col(MUTE);d.text(T(l.toUpperCase()),x,y);col(INK);d.setFont('helvetica','bold');d.setFontSize(10);d.text(T(String(val||'').toUpperCase()===String(val||'')?String(val||''):String(val||'')).slice(0,34),x,y+5)});
+    d.setDrawColor(...LINE);d.line(12,y+8,198,y+8);y+=13});
+  if(o.demande){d.setFont('helvetica','bold');d.setFontSize(10);const lab=F?'Interventions réalisées : ':'Interventions prévues : ';d.text(T(lab),14,y);const w=d.getTextWidth(T(lab));d.setFont('helvetica','normal');const ls=d.splitTextToSize(T(o.demande),182-w);d.text(ls,14+w,y);y+=ls.length*4.8+2}
+  if(F&&o.travail?.cr){d.setFont('helvetica','bold');d.text('Compte rendu : ',14,y);d.setFont('helvetica','normal');const ls=d.splitTextToSize(T(o.travail.cr),155);d.text(ls,42,y);y+=ls.length*4.8+2}
+  if(OR){d.setFontSize(9.5);const st=[`Carburant : ${+o.etat.carburant||0} %`,'Remarques : '+(o.etat.remarques||'aucune'),`Photos : ${(o.etat.photos||[]).length}`].join('   ·   ');const ls=d.splitTextToSize(T('État à la réception : '+st),182);d.text(ls,14,y);y+=ls.length*4.8;
+    const pc=(PIEC.find(p=>p[0]===o.piec?.choix)||[,'Non renseigné'])[1];d.text(T('Pièces de réemploi (PIEC) proposées au client. Choix : '+pc),14,y);y+=6}
+  y+=2;
   // tableau
-  const cols=[[15,'Désignation'],[110,'Type'],[135,'Qté'],[152,'PU HT'],[175,'Total HT']];
-  d.setFillColor(240,237,233);d.rect(15,y,180,7,'F');d.setFont('helvetica','bold');d.setFontSize(9);cols.forEach(([x,l],i)=>d.text(T(l),i>=2?x+(i===2?8:18):x+1,y+5,i>=2?{align:'right'}:undefined));
-  y+=10;d.setFont('helvetica','normal');
-  (o.lignes||[]).forEach(l=>{const ht=(+l.pu||0)/1.2;const ds=d.splitTextToSize(T(l.d+(l.ref?' - réf. '+l.ref:'')+(l.piec?' (pièce de réemploi)':'')),92);if(y+ds.length*4.4>262){d.addPage();y=20}
-    d.text(ds,16,y);d.text(T(LT[l.type]||''),111,y);d.text(T(String(l.q).replace('.',',')+(l.type==='mo'?' h':'')),143,y,{align:'right'});d.text(T(eurP(ht)),170,y,{align:'right'});d.text(T(eurP(ht*(+l.q||0))),193,y,{align:'right'});y+=Math.max(5.5,ds.length*4.4+1.2)});
-  d.setDrawColor(180);d.line(120,y,195,y);y+=6;d.setFontSize(10);
-  [['Total HT',t.ht],['TVA 20 %',t.tva]].forEach(([l,val])=>{d.text(T(l),150,y,{align:'right'});d.text(T(eurP(val)),193,y,{align:'right'});y+=5.5});
-  d.setFont('helvetica','bold');d.setFontSize(12);d.text('Total TTC',150,y+1,{align:'right'});d.text(T(eurP(t.ttc)),193,y+1,{align:'right'});y+=10;d.setFont('helvetica','normal');d.setFontSize(9.5);
-  d.text(T('Taux horaire de main-d’œuvre : '+eurP(taux)+' TTC / heure, calculé selon le '+(g.calcul||'temps passé')+'.'),15,y);y+=6;
-  if(kind==='facture'){d.text(T(o.facture.paye?`Réglée le ${frDate(o.facture.payeLe)} par ${payTxt(o.facture.paiement).toLowerCase()}.`:'À régler à réception.'),15,y);y+=6}
-  if(kind==='devis'){d.text(T('Devis valable 1 mois. Les travaux ne commencent qu’après accord du client.'),15,y);y+=12;d.text('Bon pour accord, date et signature :',15,y);y+=22}
-  if(kind==='or'){d.text(T('Le client autorise le garage à effectuer les travaux décrits ci-dessus pour le montant estimé.'),15,y);y+=6;
-    if(o.etat.signature){try{d.addImage(o.etat.signature,'PNG',15,y,60,18)}catch(er){}d.text(T('Signé le '+new Date(o.etat.signeLe).toLocaleString('fr-FR')),80,y+12)}else{d.text('Signature du client :',15,y+6)}y+=24}
-  const men=d.splitTextToSize(T(g.mentions||''),180);d.setFontSize(8);d.setTextColor(110);d.text(men,15,Math.max(y,282-men.length*3.6));d.setTextColor(0);
+  const head=()=>{fill(NAVY);d.rect(12,y,186,8,'F');col([255,255,255]);d.setFont('helvetica','bold');d.setFontSize(9);
+    d.text('Réf.',14,y+5.4);d.text(T('Désignation'),38,y+5.4);d.text('Type',122,y+5.4);d.text(T('Qté / h'),156,y+5.4,{align:'right'});d.text('PU HT',176,y+5.4,{align:'right'});d.text('Total HT',196,y+5.4,{align:'right'});col(INK);y+=13};
+  head();d.setFont('helvetica','normal');d.setFontSize(9.5);
+  const sums={piece:0,mo:0,autre:0};
+  (o.lignes||[]).forEach(l=>{const ht=(+l.pu||0)/1.2,tot=ht*(+l.q||0);sums[l.type==='piece'?'piece':l.type==='mo'?'mo':'autre']+=tot;
+    const ds=d.splitTextToSize(T((l.d||'')+(l.piec?' (pièce de réemploi)':'')),80),rf=d.splitTextToSize(T(l.ref||''),22),h=Math.max(ds.length,rf.length)*4.4+2.6;
+    if(y+h>250){d.addPage();y=16;head();d.setFont('helvetica','normal');d.setFontSize(9.5)}
+    d.text(rf,14,y);d.text(ds,38,y);d.text(T(LT[l.type]||''),122,y);d.text(T(String(l.q).replace('.',',')),156,y,{align:'right'});d.text(T(eurP(ht).replace(/\s?€/,'')),176,y,{align:'right'});d.setFont('helvetica','bold');d.text(T(eurP(tot)),196,y,{align:'right'});d.setFont('helvetica','normal');
+    y+=h-2.6;d.setDrawColor(...LINE);d.line(12,y,198,y);y+=5});
+  if(y>205){d.addPage();y=16}
+  y+=2;const y0=y;
+  // validité et paiement
+  bar(12,y,92,F?'Paiement':DV?'Validité et paiement':'Accord du client');let yl=y+13;d.setFont('helvetica','normal');d.setFontSize(10);
+  const lv=F?[o.facture.paye?`Réglée le ${frDate(o.facture.payeLe)} par ${payTxt(o.facture.paiement).toLowerCase()}.`:'Paiement : '+(g.reglement||'à réception'),'Mode : '+(g.paiement||''),'Taux horaire : '+eurP(taux)+' TTC / h']
+    :DV?[`Validité : ${vj} jours (jusqu’au ${fin})`,'Paiement : '+(g.reglement||''),'Mode : '+(g.paiement||'')]
+    :['Le client autorise les travaux ci-contre','pour le montant estimé.','Taux horaire : '+eurP(taux)+' TTC / h'];
+  lv.filter(x=>x&&!/: $/.test(x)).forEach(l=>{const ls=d.splitTextToSize(T(l),88);d.text(ls,14,yl);yl+=ls.length*5.2});
+  // totaux
+  let yr=y+2;d.setFontSize(10);const row=(l,val,b)=>{d.setFont('helvetica',b?'bold':'normal');col(b?INK:MUTE);d.text(T(l),120,yr);d.text(T(eurP(val)),196,yr,{align:'right'});yr+=6.2};
+  row('Total pièces HT',sums.piece);row('Total main-d’œuvre HT',sums.mo);row('Autres HT',sums.autre);d.setDrawColor(...INK);d.line(118,yr-3.6,198,yr-3.6);yr+=1;row('TOTAL HT',t.ht,true);row('TVA 20 %',t.tva);col(INK);
+  fill(NAVY);d.rect(116,yr-2,82,13,'F');col([255,255,255]);d.setFont('helvetica','bold');d.setFontSize(15);d.text('TOTAL TTC',120,yr+6.6);d.text(T(eurP(t.ttc)),195,yr+6.6,{align:'right'});col(INK);
+  y=Math.max(yl,yr+16)+4;
+  // mentions
+  d.setFont('helvetica','normal');d.setFontSize(7.6);const men=OR?[]:d.splitTextToSize(T(F?(g.mentions||''):(g.mentionsDevis||g.mentions||'')),186);col(MUTE);if(y+men.length*3.4+34>290){d.addPage();y=16}d.text(men,12,y);y+=men.length*3.4+4;col(INK);
+  // signatures
+  if(!F){const sy=Math.min(y,256);d.setDrawColor(...LINE);d.rect(12,sy,92,32);d.rect(106,sy,92,32);d.setFont('helvetica','bold');d.setFontSize(9);
+    d.text(T('LE GARAGE · cachet et signature'),15,sy+5.5);d.text(T('LE CLIENT · « Bon pour accord », date et signature'),109,sy+5.5);
+    const sig=DV?o.devis?.reponse?.signature:o.etat?.signature,quand=DV?(o.devis?.statut==='accepte'?o.devis.le:null):o.etat?.signeLe;
+    if(sig){try{d.addImage(sig,'PNG',112,sy+8,50,18)}catch(er){}}if(quand){d.setFont('helvetica','normal');d.setFontSize(8);col(MUTE);d.text(T('Signé le '+new Date(quand).toLocaleString('fr-FR')+(DV&&o.devis?.par?' par '+o.devis.par:'')),109,sy+30);col(INK)}}
+  else{d.setFont('helvetica','bold');d.setFontSize(10);col(NAVY);d.text(T('Merci de votre confiance.'),12,Math.min(y+2,286));col(INK)}
   const fn=(kind==='facture'?o.facture.num:kind==='devis'?'Devis-'+o.num:o.num)+'.pdf';
   if(print){d.autoPrint();await printPdf(fn,d.output('blob'));return}
   await saveFile(fn,d.output('blob'));
