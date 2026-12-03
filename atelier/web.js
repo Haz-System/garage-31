@@ -15,7 +15,7 @@
   #gw-login h1{font:700 30px 'Barlow Condensed',sans-serif;margin:0 0 4px}#gw-login h1 span{color:#c42a1f}#gw-login p{color:#6b6560;margin:6px 0 18px;font-size:16px}
   #gw-login input{width:100%;font:18px Barlow,sans-serif;padding:14px;border:2px solid #d9d1c9;border-radius:12px;box-sizing:border-box}
   #gw-login button{width:100%;margin-top:12px;border:0;border-radius:12px;padding:15px;font:700 18px Barlow,sans-serif;background:#c42a1f;color:#fff;cursor:pointer}
-  #gw-login .msg{margin-top:14px;font-size:15px;color:#1f8a4c}#gw-login .err{color:#c42a1f}
+  #gw-login .ins{margin-top:18px;padding:12px 14px;background:#f3eee9;border-radius:12px;font-size:14px;color:#4a4540;line-height:1.45}#gw-login .back{display:inline-block;margin-top:14px;color:#6b6560;font-size:14px}#gw-login .msg{margin-top:14px;font-size:15px;color:#1f8a4c}#gw-login .err{color:#c42a1f}
   #gw-user{display:flex;gap:6px;align-items:center;margin-left:auto;color:#c9c3bc;font:14px Barlow,sans-serif}#gw-user button{color:#1d1f22!important;opacity:1!important;background:#f2eee9!important}#gstat{display:none!important}#gw-user.fl{position:fixed;left:14px;bottom:14px;z-index:900;background:#fff;color:#1d1f22;border-radius:99px;padding:5px 6px 5px 14px}
   #gw-user button{border:0;background:#f2eee9;border-radius:99px;padding:6px 12px;font:600 13px Barlow,sans-serif;cursor:pointer}
   #gw-team{position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.4);display:grid;place-items:center}#gw-team .bx{background:#fff;border-radius:18px;padding:22px;width:min(520px,94vw);font-family:Barlow,sans-serif}
@@ -29,7 +29,9 @@
     if (!el) { el = document.createElement("div"); el.id = "gw-login"; document.body.appendChild(el); }
     el.innerHTML = `<div class="bx"><h1>GARAGE <span>31</span></h1><p>Espace atelier · réservé à l’équipe du garage</p>
       <form id="gw-f"><label for="gw-e" style="font-weight:600">Votre adresse e-mail</label><input id="gw-e" type="email" required autocomplete="email" placeholder="prenom@exemple.fr" style="margin-top:6px">
-      <button>Recevoir mon lien de connexion</button></form><div class="msg ${isErr ? "err" : ""}" id="gw-m">${msg ? esc(msg) : "Pas de mot de passe : on vous envoie un lien par e-mail, cliquez dessus et vous êtes connecté."}</div></div>`;
+      <button>Recevoir mon lien de connexion</button></form><div class="msg ${isErr ? "err" : ""}" id="gw-m">${msg ? esc(msg) : "Pas de mot de passe : on vous envoie un lien par e-mail, cliquez dessus et vous êtes connecté."}</div>
+      <div class="ins"><b>Première fois ?</b> Pas de compte à créer : le gérant ajoute votre e-mail dans « Équipe », puis vous entrez cette adresse ici. Le tout premier compte connecté devient gérant.</div>
+      <a class="back" href="../">← Retour au site</a></div>`;
     el.querySelector("#gw-f").onsubmit = async (e) => {
       e.preventDefault();
       const m = el.querySelector("#gw-m"), em = el.querySelector("#gw-e").value.trim().toLowerCase();

@@ -33,11 +33,13 @@ p{margin:0}a{color:inherit}img{max-width:100%;display:block}
 nav.top{position:fixed;inset:0 0 auto;z-index:30;transition:background .3s,box-shadow .3s}
 nav.top.solid{background:rgb(236 230 224 / .92);backdrop-filter:blur(10px);box-shadow:0 1px 0 var(--line)}
 nav.top .wrap{display:flex;align-items:center;gap:12px 26px;min-height:72px;max-width:none}
-.logo{display:flex;align-items:center;gap:10px;font:700 25px/1 'Barlow Condensed';text-decoration:none;margin-right:auto}
+.logo{display:flex;align-items:center;gap:10px;font:700 25px/1 'Barlow Condensed';text-decoration:none;margin-right:auto;white-space:nowrap}
 .logo i{width:34px;height:34px;border-radius:9px;background:var(--red);display:grid;place-items:center}
 .links{display:flex;gap:22px;font-weight:600}
 .links a{text-decoration:none;padding:6px 0;border-bottom:2px solid transparent}
 .links a:hover{border-color:var(--red)}
+.acc{display:inline-flex;align-items:center;gap:7px;min-height:46px;padding:0 14px;border:2px solid var(--line);border-radius:12px;font-weight:700;text-decoration:none;color:inherit;margin-right:-12px;background:rgb(255 255 255 / .55);backdrop-filter:blur(6px)}.acc:hover{border-color:var(--red);color:var(--red)}
+@media(max-width:560px){.acc span{display:none}.acc{padding:0 11px}}
 .hero{position:relative;height:min(100svh,880px);min-height:600px;overflow:hidden;background:#eae0d8}
 .hero .pic{position:absolute;inset:0}
 .hero .pic::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#ebe1d8 0,#ebe1d8 26%,rgb(235 225 216 / 0) 46%);pointer-events:none}
@@ -162,7 +164,7 @@ textarea{min-height:96px;resize:vertical}
 <body>
 <nav class="top" id="top"><div class="wrap"><a class="logo" href="#accueil"><i><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M14.7 6.3a4 4 0 0 0 5 5L22 14l-8 8-3-3 2.3-2.3a4 4 0 0 0-5-5L6 14 2 10l8-8 3 3z"/></svg></i>Garage 31</a>
 <div class="links"><a href="#prestations">Prestations</a><a href="#transparence">Comment ça marche</a><a href="#atelier">L’atelier</a><a href="#contact">Contact</a></div>
-<button class="btn p" data-book style="min-height:46px">Prendre <span class="hm">rendez-vous</span><span class="sm">RDV</span></button></div></nav>
+<a class="acc" href="atelier/" title="Espace atelier : connexion de l’équipe du garage"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Connexion</span></a><button class="btn p" data-book style="min-height:46px">Prendre <span class="hm">rendez-vous</span><span class="sm">RDV</span></button></div></nav>
 
 <header class="hero" id="accueil">
 <div class="pic"><div class="img" id="heroimg" role="img" aria-label="Atelier propre, voiture sur un pont élévateur rouge"></div>
