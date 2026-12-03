@@ -290,6 +290,13 @@ textarea{min-height:80px;resize:vertical}
 @media(max-width:999px){.tiles,.hgrid,.hgrid2,.pgrid{grid-template-columns:1fr}.smodes{grid-template-columns:1fr}.qsg{grid-template-columns:1fr}}
 .lienbox{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#eef4ff;border:2px solid #bcd0f5;border-radius:14px;padding:14px 16px;margin:12px 0}.lienbox b{display:block;font-size:17px}.lienbox span{color:var(--mute)}.lienbox.on{align-items:flex-start;flex-direction:column}
 .lienurl{width:100%;margin-top:8px;font:14px ui-monospace,monospace;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff}.sigimg{max-width:260px;background:#fff;border:1px solid var(--line);border-radius:10px;margin-top:6px}
+.dvsteps{display:flex;gap:10px;list-style:none;padding:0;margin:0 0 18px}.dvsteps li{flex:1;display:flex;align-items:center;gap:10px;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:12px 14px;font-weight:600;color:var(--mute)}
+.dvsteps li b{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--line);color:var(--ink);flex:none}.dvsteps li.on{border-color:var(--ink);color:var(--ink)}.dvsteps li.on b{background:var(--ink);color:#fff}.dvsteps li.done{color:var(--grn)}.dvsteps li.done b{background:var(--grn);color:#fff}
+.dvgrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}.dvside{position:sticky;top:12px;display:flex;flex-direction:column;gap:12px}
+.dvtot{background:var(--dark);color:#fff;border-radius:16px;padding:18px 20px;display:flex;flex-direction:column}.dvtot span{opacity:.75}.dvtot b{font:700 40px 'Barlow Condensed'}.dvtot small{opacity:.7}
+.dvbox{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}.dvbox h3{margin:0 0 10px;font-size:18px}.dvbox.ok{border:2px solid var(--grn)}.btn.okb{background:var(--grn);color:#fff;border-color:var(--grn)}
+.dvs details.more{margin:4px 0 10px}.dvs details.more summary{cursor:pointer;color:var(--mute);font-weight:600;padding:4px 0}
+@media(max-width:1100px){.dvgrid{grid-template-columns:1fr}.dvside{position:static}}
 </style>
 </head>
 <body>
@@ -672,18 +679,18 @@ function orCard(o,extra=''){const v=vehOf(o.vehiculeId),c=cliOf(o.clientId),r=ru
   <div class="oc2"><span class="mute2">${esc(c.nom||'')}${du!=='9999'?` · à rendre ${dueTxt(du)}`:''}</span>${r?`<span class="live sm"><i></i>${esc(mecaNom(r.m))} · <b data-since="${r.d}">${durMs(Date.now()-new Date(r.d))}</b></span>`:''}${extra}</div></article>`}
 const ORS=()=>ors.filter(o=>o.type!=='recherche');
 // Devis fait sans la voiture : tant que le client n'est pas venu, il n'est pas « à l'atelier ».
-const pasArrive=o=>!!o.devisSeul&&['ouvert','devis','accepte'].includes(o.statut)&&(!o.rdvId||['prevu','confirme'].includes(rdvOf(o)?.statut||'prevu'));
+const pasArrive=o=>!!o.devisSeul&&!o.arrive&&['ouvert','devis','accepte','refuse'].includes(o.statut)&&(!o.rdvId||['prevu','confirme'].includes(rdvOf(o)?.statut||'prevu'));
 let devisFilt='tous',qsMode='approx';
 const QPH={approx:'Une pièce par ligne, avec vos mots :\nplaquettes avant\nkit distribution\nmodule boîte de vitesses',exact:'Le nom exact, une pièce par ligne :\nCâble d’embrayage\nBobine d’allumage',ref:'Une référence par ligne :\n0986494525\nGDB1550'};
-const isDevis=o=>!o.facture&&o.type!=='recherche'&&['ouvert','devis','accepte'].includes(o.statut)&&(o.devisSeul||(o.lignes||[]).length);
-const dvSt=o=>o.devis?.statut==='accepte'||o.statut==='accepte'?['Accepté','okt']:o.devis?.statut==='envoye'||o.statut==='devis'?['Envoyé, en attente','']:['À envoyer','due'];
+const isDevis=o=>!o.facture&&o.type!=='recherche'&&(o.devisSeul?!o.arrive:['ouvert','devis','accepte'].includes(o.statut)&&(o.lignes||[]).length);
+const dvSt=o=>o.devis?.statut==='refuse'?['Refusé','']:o.devis?.statut==='accepte'||o.statut==='accepte'?['Accepté','okt']:o.devis?.statut==='envoye'||o.statut==='devis'?['Envoyé, en attente','']:['À envoyer','due'];
 function vDevis(){
   const all=ORS().filter(isDevis).sort((a,b)=>b.date.localeCompare(a.date));
   const f={tous:all,brouillon:all.filter(o=>dvSt(o)[0]==='À envoyer'),envoye:all.filter(o=>dvSt(o)[0].startsWith('Envoyé')),accepte:all.filter(o=>dvSt(o)[0]==='Accepté')};
   const L=f[devisFilt]||all;
   return `<div class="pg wide"><div class="ph"><div><h1>Devis</h1><p class="mute2">Avec ou sans rendez-vous. Un devis accepté devient un ordre de réparation.</p></div><button class="btn p big" data-a="devisnew">＋ Nouveau devis</button></div>
   <div class="chips" style="padding:0 0 14px">${[['tous','Tous'],['brouillon','À envoyer'],['envoye','Envoyés'],['accepte','Acceptés']].map(([k,l])=>`<button class="chip ${devisFilt===k?'on':''}" data-a="devisf" data-id="${k}">${l} <b>${f[k].length}</b></button>`).join('')}</div>
-  ${L.length?`<div class="tw"><table class="tb big"><thead><tr><th>N°</th><th>Date</th><th>Véhicule</th><th>Client</th><th>Travaux</th><th>État</th><th class="r">Total TTC</th></tr></thead><tbody>${L.map(o=>{const v=vehOf(o.vehiculeId),c=cliOf(o.clientId),st=dvSt(o);return `<tr data-go="or-${o.id}"><td><b>${esc(o.num)}</b>${o.devisSeul&&!o.rdvId?' <span class="tag">sans RDV</span>':''}</td><td>${frDate(o.date)}</td><td>${v.plaque?`<span class="plate"><b>${esc(v.plaque)}</b></span> `:''}${esc(v.modele||'')}</td><td>${esc(c.nom||'—')}</td><td class="mute2">${esc((o.lignes||[]).map(l=>l.d).filter(Boolean).slice(0,3).join(', ')||o.demande||'—')}</td><td><span class="tag ${st[1]}">${st[0]}</span></td><td class="r"><b>${eur(orTot(o).ttc)}</b></td></tr>`}).join('')}</tbody></table></div>`
+  ${L.length?`<div class="tw"><table class="tb big"><thead><tr><th>N°</th><th>Date</th><th>Véhicule</th><th>Client</th><th>Travaux</th><th>État</th><th class="r">Total TTC</th></tr></thead><tbody>${L.map(o=>{const v=vehOf(o.vehiculeId),c=cliOf(o.clientId),st=dvSt(o);return `<tr data-go="or-${o.id}"><td><b>${esc(o.devisNum||o.num)}</b>${o.devisSeul&&!o.rdvId?' <span class="tag">sans RDV</span>':''}</td><td>${frDate(o.date)}</td><td>${v.plaque?`<span class="plate"><b>${esc(v.plaque)}</b></span> `:''}${esc(v.modele||'')}</td><td>${esc(c.nom||'—')}</td><td class="mute2">${esc((o.lignes||[]).map(l=>l.d).filter(Boolean).slice(0,3).join(', ')||o.demande||'—')}</td><td><span class="tag ${st[1]}">${st[0]}</span></td><td class="r"><b>${eur(orTot(o).ttc)}</b></td></tr>`}).join('')}</tbody></table></div>`
     :`<div class="emptybig"><p>Aucun devis ici.</p><button class="btn p big" data-a="devisnew">＋ Faire un devis</button></div>`}</div>`}
 function qsBox(big){const vs=vehs.filter(v=>v.plaque);
   return `<section class="cardx qs ${big?'qsbig':''}"><h2>🔍 Chercher une pièce chez nos fournisseurs</h2><p class="mute2">Sans rendez-vous ni devis. Strike cherche sur tous vos sites en même temps et compare les prix.</p>
@@ -773,8 +780,43 @@ function vAtelier(o){
   }
   return h+'</section>';
 }
+function vDevisSimple(o){
+  const c=cliOf(o.clientId),v=vehOf(o.vehiculeId),t=orTot(o),st=o.devis?.statut||'brouillon',L=(o.lignes||[]).length,r=o.rdvId?rdvOf(o):null;
+  const step=st==='accepte'?3:st==='envoye'?2:1;
+  const pill={brouillon:['À préparer','due'],envoye:['Remis au client · en attente de sa réponse',''],accepte:['Accepté par le client','okt'],refuse:['Refusé','due']}[st]||['',''];
+  return `<div class="pg wide dvs"><a href="#devis" class="back">‹ Devis</a>
+  <div class="ph"><div><h1>Devis ${esc(o.devisNum||o.num)}</h1><p class="mute2">${new Date(o.date).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})} · <span class="tag ${pill[1]}">${pill[0]}</span></p></div></div>
+  <ol class="dvsteps"><li class="${step>1?'done':'on'}"><b>1</b>Préparer le devis</li><li class="${step>2?'done':step===2?'on':''}"><b>2</b>Le remettre au client</li><li class="${step===3?'done':''}"><b>${step===3?'✓':'3'}</b>Le client accepte</li></ol>
+  <div class="dvgrid"><div>
+   <section class="cardx"><h2>Client et véhicule</h2>
+    <div class="g2"><div class="f"><label for="o-cnom">Nom du client</label><input id="o-cnom" data-o="c.nom" value="${esc(c.nom||'')}" list="dl-cli" autocomplete="off"></div><div class="f"><label for="o-ctel">Téléphone</label><input id="o-ctel" data-o="c.tel" value="${esc(c.tel||'')}" inputmode="tel"></div></div>
+    <div class="g2"><div class="f"><label for="o-vpl">Plaque</label><input id="o-vpl" data-o="v.plaque" value="${esc(v.plaque||'')}" style="text-transform:uppercase" placeholder="AB-123-CD"></div><div class="f"><label for="o-vmod">Véhicule</label><input id="o-vmod" data-o="v.modele" value="${esc(v.modele||'')}" placeholder="Peugeot 207 1.4"></div></div>
+    <details class="more"><summary>Adresse, e-mail, VIN (facultatif)</summary><div class="g2"><div class="f"><label for="o-cmail">E-mail</label><input id="o-cmail" data-o="c.email" value="${esc(c.email||'')}"></div><div class="f"><label for="o-cadr">Adresse</label><input id="o-cadr" data-o="c.adresse" value="${esc(c.adresse||'')}"></div></div><div class="f"><label for="o-vvin">N° VIN</label><input id="o-vvin" data-o="v.vin" value="${esc(v.vin||'')}"></div></details>
+    <datalist id="dl-cli">${clients.map(k=>`<option value="${esc(k.nom)}">`).join('')}</datalist>
+    <div class="f"><label for="o-dem">Travaux demandés (en une phrase)</label><input id="o-dem" data-o="demande" value="${esc(o.demande||'')}" placeholder="Remplacement attelage, embrayage qui patine…"></div>
+   </section>
+   <section class="cardx"><h2>Pièces et main-d’œuvre</h2>${lt(o.lignes,st==='accepte')}
+    ${st==='accepte'?'':`<div class="strikebar"><span class="slogo sm">${STRIKE_LOGO}</span><div><b>Prix des pièces</b><small>Strike compare les prix chez vos fournisseurs. Rien n’est commandé.</small></div><button class="btn" data-a="strikego" ${(o.lignes||[]).some(l=>l.type==='piece')?'':'disabled'}>${o.strike?'Voir les prix':'Chercher les prix'}</button></div>`}
+   </section>
+  </div>
+  <aside class="dvside">
+   <div class="dvtot"><span>Total TTC</span><b>${eur(t.ttc)}</b><small>dont TVA ${eur(t.tva)}</small></div>
+   ${st==='refuse'?`<div class="dvbox"><p><b>Le client a refusé ce devis.</b></p><button class="btn big wide1" data-a="dvrep" data-id="brouillon">Modifier et le reproposer</button></div>`
+   :st==='accepte'?`<div class="dvbox ok"><p class="ok2" style="margin:0 0 10px">✅ Accepté le ${new Date(o.devis.le).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}${o.devis.par?' par '+esc(o.devis.par):''}.</p>
+      ${r?`<p>Rendez-vous de dépôt : <b>${cap(new Date(r.date+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}))} à ${hm(r.debut)}</b></p>`:`<button class="btn big wide1" data-a="devisrdv">📅 Prendre rendez-vous</button>`}
+      <button class="btn p big wide1" data-a="dvprise" style="margin-top:8px">🔧 Le véhicule est là : prise en charge</button>
+      <button class="btn sm" data-a="dvprint" data-id="print" style="margin-top:10px">🖨 Réimprimer le devis signé</button></div>`
+   :`<div class="dvbox"><h3>2 · Remettre le devis</h3>
+      <button class="btn p big wide1" data-a="dvprint" data-id="print" ${L?'':'disabled'}>🖨 Imprimer le devis</button>
+      <button class="btn big wide1" data-a="dvprint" data-id="pdf" ${L?'':'disabled'} style="margin-top:8px">Télécharger le PDF</button>
+      ${window.garageWeb?lienHtml(o):`<button class="btn wide1" data-a="copysms" style="margin-top:8px" ${L?'':'disabled'}>Copier le message SMS</button>`}</div>
+     <div class="dvbox"><h3>3 · Réponse du client</h3><p class="mute2" style="margin:0 0 10px">Rien n’est lancé tant que le client n’a pas accepté : pas de prise en charge, pas de commande de pièces.</p>
+      <button class="btn big wide1 okb" data-a="dvrep" data-id="accepte" ${L?'':'disabled'}>✅ Le client accepte</button>
+      <button class="btn wide1" data-a="dvrep" data-id="refuse" style="margin-top:8px">Le client refuse</button></div>`}
+  </aside></div></div>`}
 function vOR(id){
   const o=ors.find(x=>x.id===id);if(!o)return `<div class="pg"><p class="empty2">Ordre de réparation introuvable.</p><a class="btn" href="#or">Retour</a></div>`;
+  if(o.devisSeul&&!o.arrive&&!o.facture&&!(o.rdvId&&!pasArrive(o)))return vDevisSimple(o);
   const c=cliOf(o.clientId),v=vehOf(o.vehiculeId),t=orTot(o),lock=!!o.facture,signed=!!o.etat.signeLe,si=ORST.findIndex(s=>s[0]===o.statut);
   const dis=lock?'disabled':'';
   const DS=o.devisSeul&&!o.rdvId&&['ouvert','devis','accepte'].includes(o.statut);
@@ -1222,12 +1264,29 @@ document.addEventListener('click',async e=>{
     strikemode:()=>{strikeMode=id;renderApp()},
     strikeapply:async()=>{const o2=ors.find(x=>x.id===route.slice(7));if(!o2?.strike?.resultats)return;const n=JSON.parse(JSON.stringify(o2)),k=+garage.coefVente||1.3,sel=strikeSel(o2.strike);let c=0;
       for(const g of strikeGroups(o2.strike)){const x=strikeOffers(o2.strike,g).find(z=>sel[z.oid]);if(!x)continue;for(const lid of g.ids){const l=n.lignes.find(z=>z.id===lid);if(l&&!n.facture){l.d=x.designation;l.ref=[x.marque,x.ref].filter(Boolean).join(' ');l.achat=x.prix;l.fournisseur=x.f;l.pu=Math.round(x.prix*k*100)/100;c++}}}
-      if(n.type==='recherche'){const y=new Date().getFullYear();let k2;try{k2=await nextNum('or-'+y)}catch(er){toast('Réessayez dans un instant.');return}
-        n.type='reparation';n.devisSeul=true;n.num=`OR-${y}-${String(k2).padStart(4,'0')}`;n.lignes=n.lignes.filter(l=>l.achat!=null||+l.pu);n.demande=n.demande||'Devis pièces';
+      if(n.type==='recherche'){const y=new Date().getFullYear();let k2;try{k2=await nextNum('devis-'+y)}catch(er){toast('Réessayez dans un instant.');return}
+        n.type='reparation';n.devisSeul=true;n.arrive=false;n.num=n.devisNum=`D-${y}-${String(k2).padStart(4,'0')}`;n.lignes=n.lignes.filter(l=>l.achat!=null||+l.pu);n.demande=n.demande||'Devis pièces';
         await put('ors',n);toast('Devis créé avec les pièces choisies. Ajoutez le client et la main-d’œuvre.');location.hash='or-'+n.id;return}
       await put('ors',n);toast(c+' ligne(s) du devis mises à jour avec les produits cochés.')},
     osmode:async()=>{if(!o)return;await put('ors',{...o,strikeMode:id})},
-    devisnew:async()=>{const n=await newOR();if(!n)return;await put('ors',{...n,devisSeul:true,demande:''});location.hash='or-'+n.id},
+    devisnew:async()=>{const y=new Date().getFullYear();let k;try{k=await nextNum('devis-'+y)}catch(e){toast('Réessayez dans un instant.');return}
+      const num=`D-${y}-${String(k).padStart(4,'0')}`;
+      const n={id:'o'+uid(),num,devisNum:num,date:nowIso(),rdvId:null,clientId:null,vehiculeId:null,type:'reparation',statut:'ouvert',demande:'',devisSeul:true,arrive:false,
+        etat:{km:'',carburant:50,remarques:'',photos:[],signature:null,signeLe:null},piec:{choix:'',note:''},lignes:[],devis:{statut:'brouillon'},facture:null,cree:me||''};
+      await put('ors',n);location.hash='or-'+n.id;setTimeout(()=>$('#o-cnom')?.focus(),200)},
+    dvprint:async()=>{if(!o)return;if(!(o.lignes||[]).length){toast('Ajoutez au moins une ligne au devis.');return}
+      if(o.devis?.statut==='brouillon'||!o.devis?.statut){const n=JSON.parse(JSON.stringify(o));n.devis={...n.devis,statut:'envoye',remisLe:nowIso()};if(n.statut==='ouvert')n.statut='devis';await put('ors',n)}
+      makePdf('devis',ors.find(x=>x.id===o.id)||o,id==='print')},
+    dvrep:async()=>{if(!o)return;const n=JSON.parse(JSON.stringify(o));
+      if(id==='accepte'){n.devis={...n.devis,statut:'accepte',le:nowIso(),par:cliOf(o.clientId).nom||'',ttc:Math.round(orTot(o).ttc*100)/100};n.statut='accepte';toast('Devis accepté. Prenez rendez-vous ou prenez le véhicule en charge s’il est là.')}
+      else if(id==='refuse'){n.devis={...n.devis,statut:'refuse',le:nowIso()};n.statut='refuse'}
+      else{n.devis={...n.devis,statut:'brouillon'};n.statut='ouvert'}
+      await put('ors',n)},
+    dvprise:async()=>{if(!o)return;if(o.devis?.statut!=='accepte'){toast('Le devis doit d’abord être accepté par le client.');return}
+      const y=new Date().getFullYear();let k;try{k=await nextNum('or-'+y)}catch(e){toast('Réessayez dans un instant.');return}
+      const n=JSON.parse(JSON.stringify(o));n.devisNum=n.devisNum||n.num;n.num=`OR-${y}-${String(k).padStart(4,'0')}`;n.arrive=true;n.arriveLe=nowIso();n.date=nowIso();n.statut='accepte';
+      const r=rdvOf(o);if(r&&['prevu','confirme'].includes(r.statut))await persist({...r,statut:'arrive'}).catch(()=>{});
+      await put('ors',n);toast('Véhicule pris en charge : ordre de réparation '+n.num+'.')},
     devisrdv:async()=>{if(!o)return;const c=cliOf(o.clientId),v=vehOf(o.vehiculeId);newForm(TODAY>=cur?TODAY:cur,540);
       Object.assign(edit,{client:{nom:c.nom||'',tel:c.tel||'',email:c.email||''},veh:{plaque:v.plaque||'',modele:v.modele||''},motif:o.demande||(o.lignes||[]).map(l=>l.d).filter(Boolean).slice(0,4).join(', '),_orId:o.id,
         panier:{pieces:(o.lignes||[]).filter(l=>l.type==='piece').map(l=>({designation:l.d,quantite:+l.q||1,pu:+l.pu||0,inclus:true})),mo:(o.lignes||[]).filter(l=>l.type==='mo').reduce((a2,l)=>a2+(+l.q||0),0)}});
@@ -1251,7 +1310,10 @@ document.addEventListener('click',async e=>{
       L.push({id:uid(),type:x.u==='forfait'?'forfait':'piece',d:x.n,ref:'',q:1,pu:Math.round(pr.v*100)/100,piec:false,cat:x.i});if(catMO&&x.mo)L.push({id:uid(),type:'mo',d:'Main-d’œuvre : '+x.n.charAt(0).toLowerCase()+x.n.slice(1),ref:'',q:x.mo,pu:taux,piec:false});
       await put('ors',n);b.textContent='Ajouté ✓';b.classList.remove('p');toast(x.n+' ajouté au '+(catS?'devis complémentaire':'devis')+'.')},
     orrid:async()=>{const r=rdvs.find(x=>x.id===id);if(!r)return;b.disabled=true;const ex=ors.find(x=>x.rdvId===r.id);
-      if(ex){if(['prevu','confirme'].includes(r.statut))await persist({...r,statut:'arrive'}).catch(()=>{});location.hash='or-'+ex.id;return}
+      if(ex){if(['prevu','confirme'].includes(r.statut))await persist({...r,statut:'arrive'}).catch(()=>{});
+        if(ex.devisSeul&&!ex.arrive){const y=new Date().getFullYear();let k=null;try{k=await nextNum('or-'+y)}catch(e){}
+          const n=JSON.parse(JSON.stringify(ex));n.devisNum=n.devisNum||n.num;if(k)n.num=`OR-${y}-${String(k).padStart(4,'0')}`;n.arrive=true;n.arriveLe=nowIso();await put('ors',n)}
+        location.hash='or-'+ex.id;return}
       const n=await newOR(r);if(n)location.hash='or-'+n.id},
     prise:async()=>{if(!moi){toast('Choisissez d’abord qui vous êtes.');document.querySelector('[data-a2="moi"]')?.focus();return}
       const n=JSON.parse(JSON.stringify(o));n.travail=n.travail||{sessions:[]};n.travail.sessions=n.travail.sessions||[];const t0=nowIso();n.travail.sessions.forEach(x=>{if(!x.f)x.f=t0});n.travail.sessions.push({m:moi,d:t0,f:null});n.travail.meca=moi;
@@ -1322,7 +1384,7 @@ async function makePdf(kind,o,print){
   const g={...DEF_GARAGE,...((kind==='facture'&&o.facture?.garage)||garage)},c=(kind==='facture'&&o.facture?.client)||cliOf(o.clientId),v=(kind==='facture'&&o.facture?.vehicule)||vehOf(o.vehiculeId),t=orTot(o);
   const F=kind==='facture',DV=kind==='devis',OR=!F&&!DV;
   const title=F?'FACTURE':DV?'DEVIS':'ORDRE DE RÉPARATION';
-  const numero=F?o.facture.num:o.num,dt=F?o.facture.date:DV?(o.devis?.le||o.date):o.date,dts=new Date(dt).toLocaleDateString('fr-FR');
+  const numero=F?o.facture.num:DV?(o.devisNum||o.num):o.num,dt=F?o.facture.date:DV?(o.devis?.le||o.date):o.date,dts=new Date(dt).toLocaleDateString('fr-FR');
   const vj=+g.validite||30,fin=new Date(new Date(dt).getTime()+vj*864e5).toLocaleDateString('fr-FR');
   const NAVY=[31,53,87],INK=[29,31,34],MUTE=[110,110,115],LINE=[214,218,226];
   const fill=a=>d.setFillColor(...a),col=a=>d.setTextColor(...a);
@@ -1384,7 +1446,7 @@ async function makePdf(kind,o,print){
     const sig=DV?o.devis?.reponse?.signature:o.etat?.signature,quand=DV?(o.devis?.statut==='accepte'?o.devis.le:null):o.etat?.signeLe;
     if(sig){try{d.addImage(sig,'PNG',112,sy+8,50,18)}catch(er){}}if(quand){d.setFont('helvetica','normal');d.setFontSize(8);col(MUTE);d.text(T('Signé le '+new Date(quand).toLocaleString('fr-FR')+(DV&&o.devis?.par?' par '+o.devis.par:'')),109,sy+30);col(INK)}}
   else{d.setFont('helvetica','bold');d.setFontSize(10);col(NAVY);d.text(T('Merci de votre confiance.'),12,Math.min(y+2,286));col(INK)}
-  const fn=(kind==='facture'?o.facture.num:kind==='devis'?'Devis-'+o.num:o.num)+'.pdf';
+  const fn=(kind==='facture'?o.facture.num:kind==='devis'?'Devis-'+(o.devisNum||o.num):o.num)+'.pdf';
   if(print){d.autoPrint();await printPdf(fn,d.output('blob'));return}
   await saveFile(fn,d.output('blob'));
 }
