@@ -298,6 +298,7 @@ textarea{min-height:80px;resize:vertical}
 .dvbox{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}.dvbox h3{margin:0 0 10px;font-size:18px}.dvbox.ok{border:2px solid var(--grn)}.btn.okb{background:var(--grn);color:#fff;border-color:var(--grn)}
 .dvs details.more{margin:4px 0 10px}.dvs details.more summary{cursor:pointer;color:var(--mute);font-weight:600;padding:4px 0}
 @media(max-width:1100px){.dvgrid{grid-template-columns:1fr}.dvside{position:static}}
+.qscat{position:relative}.qssug{display:flex;flex-direction:column;gap:4px;margin-top:6px}.qssug:empty{display:none}.qssug button{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px;cursor:pointer;font:inherit}.qssug button:hover,.qssug button:focus{border-color:var(--ink);background:#faf8f5}.qssug small{color:var(--mute)}
 </style>
 </head>
 <body>
@@ -681,7 +682,7 @@ function orCard(o,extra=''){const v=vehOf(o.vehiculeId),c=cliOf(o.clientId),r=ru
 const ORS=()=>ors.filter(o=>o.type!=='recherche');
 // Devis fait sans la voiture : tant que le client n'est pas venu, il n'est pas « à l'atelier ».
 const pasArrive=o=>!!o.devisSeul&&!o.arrive&&['ouvert','devis','accepte','refuse'].includes(o.statut)&&(!o.rdvId||['prevu','confirme'].includes(rdvOf(o)?.statut||'prevu'));
-let devisFilt='tous',qsMode='approx';
+let devisFilt='tous',qsMode='approx',qsTxt='',qsPl='',qsMod='';
 const QPH={approx:'Une pièce par ligne, avec vos mots :\nplaquettes avant\nkit distribution\nmodule boîte de vitesses',exact:'Le nom exact, une pièce par ligne :\nCâble d’embrayage\nBobine d’allumage',ref:'Une référence par ligne :\n0986494525\nGDB1550'};
 const isDevis=o=>!o.facture&&o.type!=='recherche'&&(o.devisSeul?!o.arrive:['ouvert','devis','accepte'].includes(o.statut)&&(o.lignes||[]).length);
 const dvSt=o=>o.devis?.statut==='refuse'?['Refusé','']:o.devis?.statut==='accepte'||o.statut==='accepte'?['Accepté','okt']:o.devis?.statut==='envoye'||o.statut==='devis'?['Envoyé, en attente','']:['À envoyer','due'];
@@ -695,12 +696,20 @@ function vDevis(){
     :`<div class="emptybig"><p>Aucun devis ici.</p><button class="btn p big" data-a="devisnew">＋ Faire un devis</button></div>`}</div>`}
 function qsBox(big){const vs=vehs.filter(v=>v.plaque);
   return `<section class="cardx qs ${big?'qsbig':''}"><h2>🔍 Chercher une pièce chez nos fournisseurs</h2><p class="mute2">Sans rendez-vous ni devis. Strike cherche sur tous vos sites en même temps et compare les prix.</p>
-  <div class="qsg"><div class="f"><label for="qs-pl">Plaque</label><input id="qs-pl" class="plin" placeholder="AB-123-CD" maxlength="12" list="dl-qpl" autocomplete="off"><datalist id="dl-qpl">${vs.map(v=>`<option value="${esc(v.plaque)}">${esc(v.modele||'')}</option>`).join('')}</datalist></div>
-  <div class="f"><label for="qs-mod">Modèle (facultatif)</label><input id="qs-mod" placeholder="Clio IV 1.5 dCi"></div></div>
+  <div class="qsg"><div class="f"><label for="qs-pl">Plaque</label><input id="qs-pl" class="plin" placeholder="AB-123-CD" maxlength="12" list="dl-qpl" autocomplete="off" value="${esc(qsPl)}"><datalist id="dl-qpl">${vs.map(v=>`<option value="${esc(v.plaque)}">${esc(v.modele||'')}</option>`).join('')}</datalist></div>
+  <div class="f"><label for="qs-mod">Modèle (facultatif)</label><input id="qs-mod" placeholder="Clio IV 1.5 dCi" value="${esc(qsMod)}"></div></div>
   <div class="smodes" role="group" aria-label="Façon de chercher">${SMODES.map(([k,l,h])=>`<button data-a="qmode" data-id="${k}" class="${qsMode===k?'on':''}"><b>${l}</b><small>${h}</small></button>`).join('')}</div>
-  <div class="f"><label for="qs-txt">Pièces</label><textarea id="qs-txt" rows="${big?4:3}" placeholder="${esc(QPH[qsMode])}"></textarea></div>
+  ${qsMode==='ref'?'':`<div class="f qscat"><label for="qs-cat">Choisir dans le catalogue (${CAT.length} pièces)</label><input id="qs-cat" placeholder="Tapez : embrayage, plaquettes, boîte de vitesses…" autocomplete="off"><div id="qs-sug" class="qssug" role="listbox"></div></div>`}
+  <div class="f"><label for="qs-txt">${qsMode==='ref'?'Références':'Pièces à chercher'}</label><textarea id="qs-txt" rows="${big?4:3}" placeholder="${esc(QPH[qsMode])}">${esc(qsTxt)}</textarea></div>
   <button class="btn p big wide1" data-a="qsearch">⚡ Chercher</button>
   <p class="hint" style="margin:10px 0 0">${strikeExt()?'Pour ajouter des sites : dans Chrome, cliquez l’icône ⚡ Strike puis « Connecter Strike à nos fournisseurs ».':'Strike s’utilise dans Google Chrome avec l’extension Strike. Une fois installée : icône ⚡ Strike → « Connecter Strike à nos fournisseurs ».'}</p></section>`}
+function qsAdd(n){const L=qsTxt.split('\n').map(x=>x.trim()).filter(Boolean);if(!L.some(x=>norm(x)===norm(n)))L.push(n);qsTxt=L.join('\n');const t=$('#qs-txt');if(t)t.value=qsTxt}
+function qsSug(q){const w=norm(q).split(/\s+/).filter(x=>x.length>1);if(!w.length)return [];
+  return CAT.map(x=>{const h=norm(x.n+' '+(x.k||'')+' '+x.f);const sc=w.reduce((a,t)=>a+(h.includes(t)?(norm(x.n).includes(t)?2:1):-5),0);return [sc+(norm(x.n).startsWith(w[0])?3:0),x]}).filter(([sc])=>sc>0).sort((a,b)=>b[0]-a[0]||a[1].n.length-b[1].n.length).slice(0,8).map(([,x])=>x)}
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.id==='qs-txt')qsTxt=t.value;if(t.id==='qs-pl')qsPl=t.value;if(t.id==='qs-mod')qsMod=t.value;
+  if(t.id==='qs-cat'){const L=qsSug(t.value),sg=$('#qs-sug');if(sg)sg.innerHTML=L.map(x=>`<button type="button" data-a="qsadd" data-id="${x.i}"><b>${esc(x.n)}</b><small>${esc(x.f)}</small></button>`).join('')||(t.value.trim().length>1?`<p class="mute2">Pas dans le catalogue : tapez-la directement dans « Pièces à chercher ».</p>`:'')}});
+document.addEventListener('keydown',e=>{if(e.target.id==='qs-cat'&&e.key==='Enter'){e.preventDefault();const b=document.querySelector('#qs-sug [data-a="qsadd"]');if(b)b.click();else if(e.target.value.trim()){qsAdd(e.target.value.trim());e.target.value=''}}});
 function qsRecent(n){const L=ors.filter(o=>o.type==='recherche').sort((a,b)=>b.date.localeCompare(a.date)).slice(0,n);
   return L.length?L.map(o=>{const v=vehOf(o.vehiculeId),R=o.strike?.resultats,nb=R?R.fournisseurs.reduce((a,f)=>a+(f.items||[]).length,0):0;return `<article class="mini" data-go="strike-${o.id}" tabindex="0"><div>${v.plaque?`<span class="plate"><b>${esc(v.plaque)}</b></span> `:''}<b>${esc((o.lignes||[]).map(l=>l.d).slice(0,3).join(', '))}</b></div><small class="mute2">${new Date(o.date).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · ${R?nb+' offre(s)':'en cours'}</small></article>`}).join(''):'<p class="mute2">Aucune recherche pour l’instant.</p>'}
 function vHome(){
@@ -943,7 +952,7 @@ function catRows(p,page){if(!catQ.trim()&&!catF)return catCards(p);const L=catLi
   let fam='';return (catF&&!catQ.trim()?`<div class="fback"><button class="btn sm" data-a="catf" data-id="">‹ Toutes les familles</button><span class="fic">${ficon(catF)}</span><h3 style="font-size:24px">${esc(catF)}</h3></div>`:'')+shown.map(x=>{const pr=catPrix(x,p),h=(fam!==x.f&&!catF&&(!catQ||page))?`<h3 class="cfam">${esc(x.f)}</h3>`:'';fam=x.f;
     return h+`<div class="cr"><div class="crn"><b>${esc(x.n)}</b><small>${esc(x.u)}${x.mo?` · ${String(x.mo).replace('.',',')} h de main-d’œuvre`:''}${x.p?' · <span class="tag okt">PIEC possible</span>':''}${catQ&&!page?` · ${esc(x.f)}`:''}</small></div>
     <div class="crp">${x.h?`<b>${eur(r5(pr.v))}</b><small>${eur(r5(pr.lo))} – ${eur(r5(pr.hi))}</small>`:'<small>selon prestation</small>'}</div>
-    <div class="cra">${fourn.map((f,j)=>`<a class="btn sm ghost" href="${esc(f.url)}" target="_blank" rel="noopener" data-copy="${esc((p.plaque?p.plaque+' ':'')+x.n)}" title="Copie la recherche puis ouvre ${esc(f.nom)}">${esc(f.nom.split(' ')[0])}</a>`).join('')}${page?(catVid?`<button class="btn sm p" data-a="catdevis" data-id="${x.i}">Ajouter au devis</button>`:''):`<button class="btn sm p" data-a="catadd" data-id="${x.i}">Ajouter</button>`}</div></div>`}).join('')+(L.length>shown.length?`<p class="mute2" style="padding:10px">${L.length-shown.length} autres pièces : précisez la recherche.</p>`:'')}
+    <div class="cra">${fourn.map((f,j)=>`<a class="btn sm ghost" href="${esc(f.url)}" target="_blank" rel="noopener" data-copy="${esc((p.plaque?p.plaque+' ':'')+x.n)}" title="Copie la recherche puis ouvre ${esc(f.nom)}">${esc(f.nom.split(' ')[0])}</a>`).join('')}${page?`<button class="btn sm" data-a="catqs" data-id="${x.i}" title="Ajouter à la recherche chez vos fournisseurs, sans créer de devis">⚡ Chercher les prix</button>`+(catVid?`<button class="btn sm p" data-a="catdevis" data-id="${x.i}">Ajouter au devis</button>`:''):`<button class="btn sm p" data-a="catadd" data-id="${x.i}">Ajouter</button>`}</div></div>`}).join('')+(L.length>shown.length?`<p class="mute2" style="padding:10px">${L.length-shown.length} autres pièces : précisez la recherche.</p>`:'')}
 function catHead(p,page){
   return `<div class="cvp">${p.plaque?`<span class="plate"><b>${esc(p.plaque)}</b></span>`:''}<b>${esc(p.modele||'Véhicule non précisé')}</b>${p.devine?'<span class="tag">profil deviné, à vérifier</span>':''}</div>
   <div class="cvs"><label>Énergie<select data-cv="energie"><option value="">Toutes</option>${ENER.map(([k,l])=>`<option value="${k}" ${p.energie===k?'selected':''}>${l}</option>`).join('')}</select></label>
@@ -1297,8 +1306,8 @@ document.addEventListener('click',async e=>{
         panier:{pieces:(o.lignes||[]).filter(l=>l.type==='piece').map(l=>({designation:l.d,quantite:+l.q||1,pu:+l.pu||0,inclus:true})),mo:(o.lignes||[]).filter(l=>l.type==='mo').reduce((a2,l)=>a2+(+l.q||0),0)}});
       const t2=orTot(o).ttc;if(t2){edit.prix=Math.round(t2);edit.prixType='annonce'}edit.duree=Math.max(60,Math.round(((edit.panier.mo||1)*60)/15)*15);form()},
     devisf:()=>{devisFilt=id;renderApp()},
-    qmode:()=>{qsMode=id;document.querySelectorAll('[data-a="qmode"]').forEach(x=>x.classList.toggle('on',x.dataset.id===id));const t2=$('#qs-txt');if(t2)t2.placeholder=QPH[id]},
-    qsearch:async()=>{const pl=String($('#qs-pl')?.value||'').trim().toUpperCase(),mod=String($('#qs-mod')?.value||'').trim(),txt=String($('#qs-txt')?.value||'');
+    qmode:()=>{qsMode=id;renderApp()},
+    qsearch:async()=>{const pl=String($('#qs-pl')?.value||qsPl||'').trim().toUpperCase(),mod=String($('#qs-mod')?.value||qsMod||'').trim(),txt=String($('#qs-txt')?.value||qsTxt||'');
       const L=txt.split(/\n|;|,(?!\d)/).map(x=>x.trim()).filter(x=>x.length>1).slice(0,15);
       if(!L.length){toast(qsMode==='ref'?'Tapez au moins une référence.':'Tapez au moins une pièce.');$('#qs-txt')?.focus();return}
       b.disabled=true;let v=null;if(pl||mod)v=await ensureVeh({plaque:pl,modele:mod},null);
@@ -1306,7 +1315,10 @@ document.addEventListener('click',async e=>{
         etat:{km:'',carburant:50,remarques:'',photos:[],signature:null,signeLe:null},piec:{choix:'',note:''},devis:{statut:'brouillon'},facture:null,cree:me||'',
         lignes:L.map(x=>({id:uid(),type:'piece',d:qsMode==='ref'?'Réf. '+x:x,ref:qsMode==='ref'?x:'',q:1,pu:0,piec:false,smode:qsMode}))};
       o3.strike={id:'k'+uid(),le:nowIso(),statut:'recherche',pieces:strikePieces(o3),resultats:null};
-      await put('ors',o3);location.hash='strike-'+o3.id;setTimeout(strikePing,300)},
+      qsTxt='';await put('ors',o3);location.hash='strike-'+o3.id;setTimeout(strikePing,300)},
+    qsadd:()=>{const x=CAT.find(z=>z.i===+id);if(!x)return;qsAdd(x.n);const c=$('#qs-cat');if(c){c.value='';c.focus()}const sg=$('#qs-sug');if(sg)sg.innerHTML=''},
+    catqs:()=>{const x=CAT.find(z=>z.i===+id);if(!x)return;if(qsMode==='ref')qsMode='approx';qsAdd(x.n);if(catVid){const v=vehOf(catVid);qsPl=qsPl||v.plaque||'';qsMod=qsMod||v.modele||''}else if(catTmp?.modele)qsMod=qsMod||catTmp.modele;
+      renderApp();setTimeout(()=>{$('.qs')?.scrollIntoView({behavior:'smooth',block:'start'});toast('« '+x.n+' » ajouté à la recherche. Cliquez « Chercher ».')},50)},
     qdel:async()=>{await del('ors',id)},
     vpieces:()=>{catVehSel=id;catTmp=null;catQ='';catF='';if(route==='pieces')renderApp();else location.hash='pieces'},
     catf:()=>{catF=id;catRefresh();(document.querySelector('#catres')||{}).scrollIntoView?.({block:'nearest'})},
