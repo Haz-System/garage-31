@@ -1517,11 +1517,12 @@ function sqlRows(p){
 async function supaDb(m,local,onState){
   const lit=v=>{v=String(v);let t;do{t='$g'+Math.random().toString(36).slice(2,8)+'$'}while(v.includes(t));return t+v+t};
   const q=async sql=>{const r=await m.callTool('Supabase','execute_sql',{project_id:SB_PROJ,query:sql});return sqlRows(r?.payload)};
-  const n0=await q('select count(*)::int as n from public.docs');
+  const n0=await q('select count(*)::int as n from public.docs where col=\'meta\' and id=\'fusion-artefact\'');
   if(!n0.length)throw new Error('réponse Supabase illisible');
-  // Première fois : la base du site est vide, on y recopie celle de l'Espace atelier.
+  // Une seule fois : on fusionne les données de cet espace avec celles du site.
+  // Rien n'est écrasé ni supprimé : seuls les éléments absents du site y sont ajoutés.
   if(!(+n0[0].n)&&local){
-    onState('Copie de vos données vers le site web…');
+    onState('Fusion de vos données avec celles du site web…');
     const rows=[];
     const once=col=>new Promise(res=>{let u=null,done=false;const t=setTimeout(()=>{if(!done){done=true;res([])}},3500);
       const t0=Date.now();u=local.collection(col).onSnapshot(sn=>{if(done||(!sn.docs.length&&Date.now()-t0<3000))return;done=true;clearTimeout(t);setTimeout(()=>u&&u(),0);res(sn.docs.map(x=>({id:x.id,data:x.data()})))},()=>{if(!done){done=true;res([])}})});
@@ -1534,6 +1535,7 @@ async function supaDb(m,local,onState){
     const y=new Date().getFullYear();
     for(const k of ['or-','devis-','fac-'].flatMap(p=>[p+(y-1),p+y])){try{const g=await local.doc('seq/'+k).get();const n=g.exists?+g.data().n||0:0;
       if(n)await q('insert into public.seq(key,n) values ('+lit(k)+','+n+') on conflict (key) do update set n=greatest(public.seq.n,excluded.n)')}catch(e){}}
+    await q('insert into public.docs(col,id,data,maj,par) values (\'meta\',\'fusion-artefact\','+lit(JSON.stringify({le:new Date().toISOString(),n:rows.length}))+'::jsonb,now(),\'artefact\') on conflict (col,id) do nothing');
   }
   const cache={};let last='';const pending=new Map();
   const snapOf=C=>({docs:[...C.map.entries()].map(([id,data])=>({id,data:()=>data}))});
