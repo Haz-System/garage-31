@@ -1495,13 +1495,97 @@ function exportCSV(){
   saveFile('factures-'+TODAY+'.csv',new Blob(['﻿'+rows.join('\r\n')],{type:'text/csv'}));
 }
 
+
+/* ---------- Données partagées avec le site web (Supabase) ----------
+   L'Espace atelier dans Claude lit et écrit la même base que https://haz-system.github.io/garage-31/atelier/,
+   via le connecteur Supabase de Claude. Sans connecteur, il garde sa base à lui (ancienne version). */
+const SB_PROJ='bxjgcnyphyhohhqteoiv';
+const SB_COLS=['rdv','clients','vehicules','ors','config'];
+function sqlRows(p){
+  let s=p;
+  if(Array.isArray(s)){if(s.every(x=>x&&typeof x==='object'&&!('type' in x&&'text' in x)))return s;s=s.map(x=>x?.text??'').join('\n')}
+  else if(s&&typeof s==='object'){if(Array.isArray(s.result))return s.result;if(typeof s.result!=='string'&&!Array.isArray(s.content))return []}
+  if(s&&typeof s==='object'&&!Array.isArray(s))s=typeof s.result==='string'?s.result:Array.isArray(s.content)?s.content.map(x=>x?.text??'').join('\n'):JSON.stringify(s);
+  s=String(s??'');
+  if(/^\s*[\[{]/.test(s)){try{const j=JSON.parse(s);if(Array.isArray(j)&&j.every(x=>x&&typeof x==='object'&&!('type' in x&&'text' in x)))return j;if(j&&typeof j==='object')return sqlRows(j)}catch(e){}}
+  const m=s.match(/<untrusted-data-[\w-]+>([\s\S]*?)<\/untrusted-data-/);if(m)s=m[1];
+  s=s.trim();
+  try{const j=JSON.parse(s);if(Array.isArray(j))return j;if(j&&typeof j.result==='string')return sqlRows(j.result);if(Array.isArray(j?.result))return j.result}catch(e){}
+  const a=s.indexOf('['),b=s.lastIndexOf(']');if(a>=0&&b>a){try{return JSON.parse(s.slice(a,b+1))}catch(e){}}
+  return [];
+}
+async function supaDb(m,local,onState){
+  const lit=v=>{v=String(v);let t;do{t='$g'+Math.random().toString(36).slice(2,8)+'$'}while(v.includes(t));return t+v+t};
+  const q=async sql=>{const r=await m.callTool('Supabase','execute_sql',{project_id:SB_PROJ,query:sql});return sqlRows(r?.payload)};
+  const n0=await q('select count(*)::int as n from public.docs');
+  if(!n0.length)throw new Error('réponse Supabase illisible');
+  // Première fois : la base du site est vide, on y recopie celle de l'Espace atelier.
+  if(!(+n0[0].n)&&local){
+    onState('Copie de vos données vers le site web…');
+    const rows=[];
+    const once=col=>new Promise(res=>{let u=null,done=false;const t=setTimeout(()=>{if(!done){done=true;res([])}},3500);
+      const t0=Date.now();u=local.collection(col).onSnapshot(sn=>{if(done||(!sn.docs.length&&Date.now()-t0<3000))return;done=true;clearTimeout(t);setTimeout(()=>u&&u(),0);res(sn.docs.map(x=>({id:x.id,data:x.data()})))},()=>{if(!done){done=true;res([])}})});
+    for(const col of ['rdv','clients','vehicules','ors']) for(const x of await once(col)) rows.push([col,x.id,x.data]);
+    for(const id of ['equipe','garage']){try{const g=await local.doc('config/'+id).get();if(g.exists)rows.push(['config',id,g.data()])}catch(e){}}
+    let batch=[],size=0;
+    const flush=async()=>{if(!batch.length)return;await q('insert into public.docs(col,id,data,maj,par) values '+batch.join(',')+' on conflict (col,id) do nothing');batch=[];size=0};
+    for(const [col,id,data] of rows){const v='('+lit(col)+','+lit(id)+','+lit(JSON.stringify(data))+'::jsonb,now(),\'artefact\')';batch.push(v);size+=v.length;if(size>600000)await flush()}
+    await flush();
+    const y=new Date().getFullYear();
+    for(const k of ['or-','devis-','fac-'].flatMap(p=>[p+(y-1),p+y])){try{const g=await local.doc('seq/'+k).get();const n=g.exists?+g.data().n||0:0;
+      if(n)await q('insert into public.seq(key,n) values ('+lit(k)+','+n+') on conflict (key) do update set n=greatest(public.seq.n,excluded.n)')}catch(e){}}
+  }
+  const cache={};let last='';const pending=new Map();
+  const snapOf=C=>({docs:[...C.map.entries()].map(([id,data])=>({id,data:()=>data}))});
+  const fire=C=>C.subs.forEach(f=>{try{f()}catch(e){}});
+  const all=(async()=>{
+    const r=await q('select col,id,data,maj::text as maj from public.docs where col in ('+SB_COLS.map(lit).join(',')+')');
+    for(const col of SB_COLS)cache[col]={map:new Map(),subs:new Set()};
+    for(const x of r){(cache[x.col]||(cache[x.col]={map:new Map(),subs:new Set()})).map.set(x.id,x.data);if(x.maj>last)last=x.maj}
+  })();
+  const coll=col=>cache[col]||(cache[col]={map:new Map(),subs:new Set()});
+  // Suivi des changements faits sur le site web (toutes les 12 s), et des suppressions (toutes les minutes).
+  let tick=0;
+  const poll=async()=>{
+    try{
+      await all;
+      const r=await q('select col,id,data,maj::text as maj from public.docs where maj > '+lit(last||'1970-01-01')+'::timestamptz order by maj');
+      const touched=new Set();
+      for(const x of r){if(x.maj>last)last=x.maj;if(pending.has(x.col+'/'+x.id))continue;const C=coll(x.col);if(JSON.stringify(C.map.get(x.id))!==JSON.stringify(x.data)){C.map.set(x.id,x.data);touched.add(C)}}
+      if(++tick%5===0){const ids=await q('select col,id from public.docs');const have=new Set(ids.map(x=>x.col+'/'+x.id));
+        for(const col of SB_COLS){const C=coll(col);for(const id of [...C.map.keys()])if(!have.has(col+'/'+id)&&!pending.has(col+'/'+id)){C.map.delete(id);touched.add(C)}}}
+      touched.forEach(fire);onState('');
+    }catch(e){onState('Liaison avec le site web interrompue, nouvel essai dans un instant.')}
+    setTimeout(poll,12000);
+  };
+  setTimeout(poll,12000);
+  const write=async(key,sql)=>{pending.set(key,(pending.get(key)||0)+1);try{await q(sql)}finally{const n=pending.get(key)-1;n?pending.set(key,n):pending.delete(key)}};
+  const docRef=(col,id)=>({
+    async set(data){const C=coll(col);C.map.set(id,data);fire(C);
+      await write(col+'/'+id,'insert into public.docs(col,id,data,maj,par) values ('+lit(col)+','+lit(id)+','+lit(JSON.stringify(data))+'::jsonb,now(),\'artefact\') on conflict (col,id) do update set data=excluded.data,maj=now(),par=\'artefact\'')},
+    async delete(){const C=coll(col);C.map.delete(id);fire(C);await write(col+'/'+id,'delete from public.docs where col='+lit(col)+' and id='+lit(id))},
+    async get(){await all;const d=coll(col).map.get(id);return {exists:d!==undefined,data:()=>d}},
+    onSnapshot(cb,err){const f=()=>{const d=coll(col).map.get(id);cb({exists:d!==undefined,data:()=>d})};all.then(()=>{coll(col).subs.add(f);f()},e=>err&&err(e));return()=>coll(col).subs.delete(f)},
+  });
+  await all;
+  return {
+    web:true,
+    collection:col=>({doc:id=>docRef(col,id),onSnapshot(cb,err){const C=coll(col);const f=()=>cb(snapOf(C));C.subs.add(f);f();return()=>C.subs.delete(f)}}),
+    doc:path=>{const [c,...r]=path.split('/');return docRef(c,r.join('/'))},
+    async nextSeq(key){const r=await q('insert into public.seq(key,n) values ('+lit(key)+',1) on conflict (key) do update set n=public.seq.n+1 returning n');const n=+r[0]?.n;if(!n)throw new Error('numérotation indisponible');return n},
+  };
+}
 loadLocal();renderApp();scrollToNow();
 (async()=>{
   const c=window.claude;if(!c?.use){gState='off';gRender();return}
   const [d,u,m,sa,as,dl]=await Promise.all([c.use('db'),c.use('user'),c.use('mcp'),c.use('sample'),c.use('assets'),c.use('downloads')]);sample=sa||null;assets=as||null;downloads=dl||null;
   try{me=u?await u.id():null}catch(e){me=null}
   if(m){mcp=m;watchPerso()}else{gState='off';gRender()}
-  if(d){db=d;let timer=setTimeout(()=>{$('#notes').innerHTML='<div class="note">L’agenda partagé ne répond pas encore. Les rendez-vous affichés peuvent être incomplets.</div>'},10000);
+  let dd=d;
+  if(m&&!window.garageWeb){const note=t=>{const el=$('#notes');if(el)el.innerHTML=t?'<div class="note">'+esc(t)+'</div>':''};
+    try{note('Connexion à la base du site web…');dd=await supaDb(m,d,note);note('')}
+    catch(e){dd=d;note('Le site web n’est pas joignable (connecteur Supabase). Vous travaillez sur les données de cet espace seulement : elles ne seront pas visibles sur le site.')}}
+  if(dd){const d=dd;db=d;let timer=setTimeout(()=>{$('#notes').innerHTML='<div class="note">L’agenda partagé ne répond pas encore. Les rendez-vous affichés peuvent être incomplets.</div>'},10000);
     d.collection('rdv').onSnapshot(s=>{clearTimeout(timer);mode='db';rdvs=s.docs.map(x=>({id:x.id,...x.data()}));render();soft()},e=>{clearTimeout(timer);$('#notes').innerHTML='<div class="note">L’agenda partagé est indisponible pour le moment.</div>'});
     d.doc('config/equipe').onSnapshot(s=>{if(!s.exists)return;const v=s.data();if(Array.isArray(v.mecas))equipe=v.mecas;if(+v.taux>0)taux=+v.taux;if(Array.isArray(v.fournisseurs))fourn=v.fournisseurs;render();soft()},()=>{});
     const snap=(col,set)=>d.collection(col).onSnapshot(s=>{set(s.docs.map(x=>({id:x.id,...x.data()})));soft()},()=>{});
