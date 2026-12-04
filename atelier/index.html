@@ -765,7 +765,7 @@ function lt(lines,lock,sid){if(lock)return ltRO(lines);const S=sid?` data-s="${s
   return `<div class="tw"><table class="tb lines"><colgroup><col style="width:104px"><col><col style="width:88px"><col style="width:58px"><col style="width:88px"><col style="width:92px"><col style="width:44px"><col style="width:32px"></colgroup><thead><tr><th>Type</th><th>Désignation</th><th>Réf.</th><th class="r">Qté / h</th><th class="r">PU TTC</th><th class="r">Total TTC</th><th title="Pièce de réemploi">PIEC</th><th></th></tr></thead><tbody>
   ${(lines||[]).map(l=>`<tr><td><select data-l="${l.id}"${S} data-k="type" ${dis} aria-label="Type">${Object.entries(LT).map(([k,n])=>`<option value="${k}" ${l.type===k?'selected':''}>${n}</option>`).join('')}</select></td><td><input data-l="${l.id}"${S} data-k="d" value="${esc(l.d)}" ${dis} aria-label="Désignation" title="${esc(l.d)}">${l.supp?`<small class="mute2">Complément n°${l.supp}</small>`:''}</td><td><input data-l="${l.id}"${S} data-k="ref" value="${esc(l.ref||'')}" ${dis} aria-label="Référence"></td><td><input data-l="${l.id}"${S} data-k="q" value="${esc(String(l.q).replace('.',','))}" inputmode="decimal" class="r" ${dis} aria-label="Quantité"></td><td><input data-l="${l.id}"${S} data-k="pu" value="${esc(num2(l.pu))}" inputmode="decimal" class="r" ${dis} aria-label="Prix unitaire TTC"></td><td class="r">${eur(lineTTC(l))}</td><td style="text-align:center">${l.type==='piece'?`<input type="checkbox" data-l="${l.id}"${S} data-k="piec" ${l.piec?'checked':''} ${dis} aria-label="Pièce de réemploi">`:''}</td><td>${lock?'':`<button class="x" data-a="ldel" data-id="${l.id}"${S} aria-label="Supprimer la ligne">✕</button>`}</td></tr>`).join('')||`<tr><td colspan="8" class="mute2" style="padding:14px">Aucune ligne. Ajoutez des pièces, de la main-d’œuvre ou un forfait.</td></tr>`}
   </tbody></table></div>
-  ${lock?'':`<div class="row2" style="margin-top:10px"><button class="btn sm" data-a="ladd" data-id="mo"${S}>+ Main-d’œuvre (${eur(taux)}/h)</button><button class="btn sm p" data-a="catopen"${S}>+ Pièce du catalogue</button><button class="btn sm" data-a="ladd" data-id="piece"${S}>+ Ligne libre</button><select class="btn sm" data-a2="lforf"${S} aria-label="Ajouter un forfait" style="width:auto"><option value="">+ Forfait…</option>${(garage.forfaits||[]).map((f,i)=>`<option value="${i}">${esc(f.nom)} · ${eur(f.prix)}</option>`).join('')}</select></div>`}`;
+  ${lock?'':`<div class="row2" style="margin-top:10px"><button class="btn sm" data-a="ladd" data-id="mo"${S}>+ Main-d’œuvre (${eur(taux)}/h)</button><button class="btn sm p" data-a="catopen"${S}>+ Pièce du catalogue</button><button class="btn sm" data-a="pnopen"${S}>+ Pneus</button><button class="btn sm" data-a="ladd" data-id="piece"${S}>+ Ligne libre</button><select class="btn sm" data-a2="lforf"${S} aria-label="Ajouter un forfait" style="width:auto"><option value="">+ Forfait…</option>${(garage.forfaits||[]).map((f,i)=>`<option value="${i}">${esc(f.nom)} · ${eur(f.prix)}</option>`).join('')}</select></div>`}`;
 }
 const totOf=ls=>{const ttc=(ls||[]).reduce((a,l)=>a+lineTTC(l),0);return {ttc,ht:ttc/1.2,tva:ttc-ttc/1.2}};
 function smsSupp(o,s){const c=cliOf(o.clientId),v=vehOf(o.vehiculeId);return `Bonjour ${(c.nom||'').split(' ')[0]}, ici ${garage.nom}. En travaillant sur votre ${v.modele||'véhicule'}${v.plaque?' ('+v.plaque+')':''}, nous avons constaté : ${s.note||'des travaux supplémentaires nécessaires'}. Travaux proposés : ${(s.lignes||[]).map(l=>l.d).filter(Boolean).join(', ')}, pour ${eurP(totOf(s.lignes).ttc)} TTC en plus. Répondez OK pour valider, ou appelez-nous au ${garage.tel}.`}
@@ -965,6 +965,45 @@ function catHead(p,page){
   
   ${page?'':`<label class="ck" style="padding:4px 0 8px"><input type="checkbox" id="catmo" ${catMO?'checked':''}><span>Ajouter aussi la main-d’œuvre prévue (${eur(taux)}/h)</span></label>`}`}
 let catMO=true,catLastOr=null;
+/* ---------- pneus : dimensions avant / arrière, marque, runflat ---------- */
+// « 245 40 20 y » → « 245/40 R20 Y » ; « 275/35zr20 100y » → « 275/35 R20 100Y »
+function pneuFmt(t){const s=String(t||'').toUpperCase().replace(/,/g,'.').trim();if(!s)return '';
+  const m=s.match(/(\d{3})\s*[\/\s-]?\s*(\d{2}(?:\.\d)?)\s*(?:Z?R|\/|-)?\s*F?\s*(\d{2})(?:\s*(\d{2,3}(?:\/\d{2,3})?))?\s*([A-Z]{1,2})?\b/);
+  if(!m)return s;return `${m[1]}/${m[2]} R${m[3]}`+(m[4]||m[5]?' '+(m[4]||'')+(m[5]||''):'')}
+const PNEU_MARQUES=['Michelin','Pirelli','Continental','Bridgestone','Goodyear','Dunlop','Hankook','Falken','Kumho','Nokian','Toyo','Yokohama','Vredestein','Firestone','BFGoodrich','Uniroyal','Kleber','Nexen'];
+let pnS=null;
+function pneuPrix(size){const d=+(String(size).match(/R(\d{2})/)||[])[1]||0;const T=CAT.filter(x=>/^Pneu été \d+ pouces$/.test(x.n));if(!T.length)return 0;
+  const x=T.find(z=>+z.n.match(/\d+/)[0]===d);return x?Math.round(catPrix(x,catVeh()).v):0}
+function pneuOpen(sid){const o=curOR();if(!o)return;pnS=sid||null;catVid=o.vehiculeId||null;const v=vehOf(o.vehiculeId),P=v.pneus||{};edit=null;
+  const row=(k,lab,size,q)=>`<fieldset class="cardx" style="margin:0 0 12px;padding:12px 14px"><legend style="font-weight:700;padding:0 6px">${lab}</legend><div class="g2">
+    <div class="f"><label for="pn-${k}">Dimension</label><input id="pn-${k}" value="${esc(size||'')}" placeholder="${k==='av'?'245/40 R20 Y':'275/35 R20 Y'}" autocomplete="off"><small class="mute2" id="pn-${k}-v"></small></div>
+    <div class="g2"><div class="f"><label for="pn-q${k}">Quantité</label><input id="pn-q${k}" value="${q}" inputmode="numeric"></div><div class="f"><label for="pn-p${k}">Prix TTC / pneu</label><input id="pn-p${k}" value="${size?pneuPrix(pneuFmt(size))||'':''}" inputmode="decimal" placeholder="à confirmer"></div></div></div></fieldset>`;
+  $('#drt').textContent='Pneus';
+  $('#drb').innerHTML=`<p class="mute2" style="margin-top:0">Tapez la dimension comme sur le flanc du pneu, par exemple « 245 40 20 Y ». Elle est mise en forme toute seule et gardée sur la fiche du véhicule.</p>
+    ${row('av','Pneus avant',P.av||v.pneuAv||'',2)}${row('ar','Pneus arrière',P.ar||v.pneuAr||'',2)}
+    <label style="display:flex;align-items:center;gap:10px;font-weight:600;cursor:pointer;margin:-4px 0 12px"><input type="checkbox" id="pn-same" style="width:22px;height:22px;min-height:0;flex:none;margin:0"> Même dimension à l’avant et à l’arrière</label>
+    <div class="g2"><div class="f"><label for="pn-m">Marque</label><input id="pn-m" list="dl-pnm" value="${esc(P.marque||'')}" placeholder="Michelin, Pirelli…" autocomplete="off"><datalist id="dl-pnm">${PNEU_MARQUES.map(m=>`<option value="${m}">`).join('')}</datalist></div>
+    <div class="f"><label for="pn-s">Saison</label><select id="pn-s">${['Été','4 saisons','Hiver'].map(x=>`<option ${P.saison===x?'selected':''}>${x}</option>`).join('')}</select></div></div>
+    <label style="display:flex;align-items:center;gap:10px;font-weight:600;cursor:pointer;margin:4px 0 10px"><input type="checkbox" id="pn-rf" style="width:22px;height:22px;min-height:0;flex:none;margin:0" ${P.runflat?'checked':''}> <b>Runflat</b> (roulage à plat)</label>
+    <label style="display:flex;align-items:center;gap:10px;font-weight:600;cursor:pointer;margin:0 0 6px"><input type="checkbox" id="pn-mo" style="width:22px;height:22px;min-height:0;flex:none;margin:0" checked> Ajouter le montage et l’équilibrage (${eur(taux)}/h)</label>`;
+  $('#drf').innerHTML=`<span class="mute2" style="font-size:14px">Les prix sont indicatifs : Strike peut chercher les vrais prix avec ces dimensions.</span><button class="btn" id="x2">Annuler</button><button class="btn p" data-a="pnadd">Ajouter au devis</button>`;$('#drf').dataset.id='';
+  const upd=()=>{for(const k of ['av','ar']){const i=$('#pn-'+k),f=pneuFmt(i.value);$('#pn-'+k+'-v').textContent=f&&f!==i.value.trim().toUpperCase()?'→ '+f:''}};
+  $('#drb').oninput=e=>{if(!e.target.id?.startsWith('pn-'))return;if(e.target.id==='pn-av'&&$('#pn-same').checked)$('#pn-ar').value=e.target.value;if(e.target.id==='pn-same'&&e.target.checked)$('#pn-ar').value=$('#pn-av').value;upd()};
+  $('#drb').onchange=e=>{if(!e.target.id?.startsWith('pn-'))return;if(['pn-av','pn-ar'].includes(e.target.id)){e.target.value=pneuFmt(e.target.value);const pp=$('#p'+e.target.id.replace('pn-','n-p'));if(pp&&!pp.value)pp.value=pneuPrix(e.target.value)||'';upd()}if(e.target.id==='pn-same'&&e.target.checked){$('#pn-ar').value=$('#pn-av').value;$('#pn-par').value=$('#pn-pav').value}};
+  upd();open();setTimeout(()=>$('#pn-av')?.focus(),50)}
+async function pneuAdd(){const o=curOR();if(!o)return;const v=vehOf(o.vehiculeId);
+  const val=id=>($('#'+id)?.value||'').trim(),num=x=>+String(x).replace(',','.').replace(/\s/g,'')||0;
+  const marque=val('pn-m'),saison=$('#pn-s').value,rf=$('#pn-rf').checked;
+  const av=pneuFmt(val('pn-av')),ar=pneuFmt(val('pn-ar')),qav=Math.max(0,Math.round(num(val('pn-qav')))),qar=Math.max(0,Math.round(num(val('pn-qar'))));
+  if(!(av&&qav)&&!(ar&&qar)){toast('Indiquez au moins une dimension et une quantité.');return}
+  const lab=(pos,size)=>['Pneu',pos,size,marque,rf?'Runflat':'',saison!=='Été'?saison.toLowerCase():''].filter(Boolean).join(' ');
+  const n=JSON.parse(JSON.stringify(o)),L=linesRef(n,pnS);let tot=0;
+  if(av&&qav){L.push({id:uid(),type:'piece',d:lab('avant',av),ref:av,q:qav,pu:num(val('pn-pav')),piec:false});tot+=qav}
+  if(ar&&qar){L.push({id:uid(),type:'piece',d:lab('arrière',ar),ref:ar,q:qar,pu:num(val('pn-par')),piec:false});tot+=qar}
+  if($('#pn-mo').checked&&tot)L.push({id:uid(),type:'mo',d:`Main-d’œuvre : montage et équilibrage (${tot} pneu${tot>1?'s':''})`,ref:'',q:Math.round(tot*0.3*100)/100,pu:taux,piec:false});
+  await put('ors',n);
+  if(v.id)await put('vehicules',{...v,pneus:{av:av||(v.pneus||{}).av||'',ar:ar||(v.pneus||{}).ar||'',marque,saison,runflat:rf},pneuAv:av||v.pneuAv||'',pneuAr:ar||v.pneuAr||''}).catch(()=>{});
+  close();toast(`${tot} pneu${tot>1?'s':''} ajouté${tot>1?'s':''} au devis.`)}
 function catOpen(sid){const o=curOR();if(!o)return;catS=sid||null;catVid=o.vehiculeId||null;catTmp=null;catQ='';catF='';edit=null;
   $('#drt').textContent='Catalogue de pièces';catDraw();$('#drf').innerHTML=`<span class="mute2" style="font-size:14px">Prix indicatifs TTC. Vérifiez la référence exacte chez votre fournisseur.</span><button class="btn" id="x2">Terminé</button>`;$('#drf').dataset.id='';open();setTimeout(()=>$('#catq')?.focus(),50)}
 function catDraw(){const p=catVeh();if(route==='pieces'){renderApp();return}$('#drb').innerHTML=catHead(p,false)+`<div id="catres">${catRows(p,false)}</div>`}
@@ -1166,7 +1205,7 @@ function vVeh(id){
   return `<div class="pg"><a href="#clients" class="back">‹ Clients et véhicules</a>
   <div class="ph"><div class="row2">${v.plaque?`<span class="plate lg"><b>${esc(v.plaque)}</b></span>`:''}<h1>${esc(v.modele||'Véhicule')}</h1></div><div class="row2"><button class="btn" data-a="vpieces" data-id="${v.id}">Pièces de ce véhicule</button><button class="btn p" data-a="ornewv" data-id="${v.id}">+ Ordre de réparation</button></div></div>
   <div class="grid2"><div>
-   <section class="cardx"><h2>Véhicule</h2><div class="g2">${[['plaque','Plaque'],['modele','Modèle'],['annee','1re mise en circulation'],['energie','Énergie'],['km','Kilométrage'],['vin','N° VIN']].map(([k,l])=>`<div class="f"><label for="v-${k}">${l}</label><input id="v-${k}" data-vf="${k}" value="${esc(v[k]||'')}"></div>`).join('')}</div></section>
+   <section class="cardx"><h2>Véhicule</h2><div class="g2">${[['plaque','Plaque'],['modele','Modèle'],['annee','1re mise en circulation'],['energie','Énergie'],['km','Kilométrage'],['vin','N° VIN'],['pneuAv','Pneus avant'],['pneuAr','Pneus arrière']].map(([k,l])=>`<div class="f"><label for="v-${k}">${l}</label><input id="v-${k}" data-vf="${k}" value="${esc(v[k]||'')}"${/^pneu/.test(k)?' placeholder="245/40 R20 Y"':''}></div>`).join('')}</div></section>
    <section class="cardx"><h2>Propriétaire</h2><div class="g2">${[['nom','Nom'],['tel','Téléphone'],['email','Email'],['adresse','Adresse']].map(([k,l])=>`<div class="f"><label for="k-${k}">${l}</label><input id="k-${k}" data-k2="${k}" value="${esc(c[k]||'')}"></div>`).join('')}</div>
    ${c.tel?`<p class="mute2">Appeler : ${esc(c.tel)}</p>`:''}</section>
   </div><div>
@@ -1243,7 +1282,7 @@ document.addEventListener('change',async e=>{
   if(t.dataset.a2==='photos'&&o){const files=[...t.files].slice(0,8);toast('Envoi des photos…');const n=JSON.parse(JSON.stringify(o));
     for(const f of files){const b=await shrink(f);if(!b)continue;try{if(assets){const r=await assets.upload(b);n.etat.photos.push(r.id)}else n.etat.photos.push(await blobUrl(await shrink(f,640)))}catch(er){toast('Photo non enregistrée (droits ou réseau).')}}
     await put('ors',n);toast('Photos ajoutées.');return}
-  if(t.dataset.vf){const v={...vehs.find(x=>x.id===route.slice(2))};v[t.dataset.vf]=t.dataset.vf==='plaque'?t.value.toUpperCase().trim():t.value.trim();await put('vehicules',v);return}
+  if(t.dataset.vf){const v={...vehs.find(x=>x.id===route.slice(2))};const vf=t.dataset.vf;v[vf]=vf==='plaque'?t.value.toUpperCase().trim():/^pneu/.test(vf)?pneuFmt(t.value):t.value.trim();if(/^pneu/.test(vf)){t.value=v[vf];v.pneus={...(v.pneus||{}),[vf==='pneuAv'?'av':'ar']:v[vf]}}await put('vehicules',v);return}
   if(t.dataset.k2){const v=vehs.find(x=>x.id===route.slice(2));let c={...cliOf(v.clientId)};if(!c.id){c={id:'c'+uid(),nom:'',tel:'',email:'',adresse:''}}c[t.dataset.k2]=t.value.trim();await put('clients',c);if(v.clientId!==c.id)await put('vehicules',{...v,clientId:c.id});return}
   if(t.dataset.g2||t.dataset.fo){const g=JSON.parse(JSON.stringify(garage));if(t.dataset.g2)g[t.dataset.g2]=(t.dataset.g2==='diag'||t.dataset.g2==='coef'||t.dataset.g2==='coefVente')?(parseFloat(t.value.replace(',','.'))||0):t.value;else{const f=g.forfaits[+t.dataset.fo];f[t.dataset.k]=t.dataset.k==='prix'?(parseFloat(t.value.replace(',','.'))||0):t.value}await saveGarage(g);return}
 });
@@ -1263,6 +1302,8 @@ document.addEventListener('click',async e=>{
     ladd:async()=>{const n=JSON.parse(JSON.stringify(o));linesRef(n,b.dataset.s).push({id:uid(),type:id,d:id==='mo'?'Main-d’œuvre':'',ref:'',q:1,pu:id==='mo'?taux:0,piec:false});await put('ors',n)},
     ldel:async()=>{const n=JSON.parse(JSON.stringify(o)),L=linesRef(n,b.dataset.s),i=L.findIndex(l=>l.id===id);if(i>=0)L.splice(i,1);await put('ors',n)},
     catopen:()=>catOpen(b.dataset.s),
+    pnopen:()=>pneuOpen(b.dataset.s),
+    pnadd:()=>pneuAdd(),
     catdevis:async()=>{const x=CAT.find(z=>z.i===+id),v=vehOf(catVid);if(!x||!v.id)return;
       let o2=ORS().filter(z=>z.vehiculeId===v.id&&!z.facture&&z.statut!=='restitue').sort((a2,b2)=>b2.date.localeCompare(a2.date))[0];
       if(!o2){const n0=await newOR();if(!n0)return;o2={...n0,vehiculeId:v.id,clientId:v.clientId};await put('ors',o2)}
